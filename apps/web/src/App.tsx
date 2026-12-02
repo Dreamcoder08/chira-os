@@ -40,6 +40,7 @@ import { AppShell } from './components/AppShell.tsx';
 import { ParcelMapCard } from './components/ParcelMapCard.tsx';
 import { PhotoLightbox } from './components/PhotoLightbox.tsx';
 import { FollowUpBoard } from './components/FollowUpBoard.tsx';
+import { AnalyticsPanel } from './components/AnalyticsPanel.tsx';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import {
   VIEW,
@@ -68,6 +69,7 @@ export function App() {
   const [lightbox, setLightbox] = useState<{ url: string; alt: string } | null>(
     null,
   );
+  const [liveConnected, setLiveConnected] = useState(false);
   const [view, setViewState] = useState<View>(
     initialRoute?.view ?? VIEW.PARCELAS,
   );
@@ -345,6 +347,38 @@ export function App() {
   useEffect(() => {
     if (associationId && navigator.onLine) void sync();
   }, [associationId, sync]);
+
+  // Tenant-scoped SSE subscription keeps coordinators updated when new field
+  // inspections or reviews arrive without manual refresh.
+  useEffect(() => {
+    if (!profile || !associationId || !online || !isCoordinator) {
+      setLiveConnected(false);
+      return;
+    }
+    if (typeof EventSource === 'undefined') return;
+    const source = new EventSource(
+      `/api/v1/events?associationId=${encodeURIComponent(associationId)}`,
+    );
+    source.addEventListener('ready', () => setLiveConnected(true));
+    source.addEventListener('update', () => {
+      void prepareOffline(associationId)
+        .then(() => {
+          changed();
+          void queryClient.invalidateQueries({
+            queryKey: ['reviews', associationId],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ['audit', associationId],
+          });
+        })
+        .catch(() => {});
+    });
+    source.onerror = () => setLiveConnected(false);
+    return () => {
+      setLiveConnected(false);
+      source.close();
+    };
+  }, [profile, associationId, online, isCoordinator, changed, queryClient]);
 
   async function download() {
     setBusy(true);
@@ -810,6 +844,16 @@ export function App() {
                     {inspections.filter((i) => i.status === 'reviewed').length}
                   </span>
                 </div>
+                {isCoordinator && (
+                  <AnalyticsPanel
+                    parcels={parcels}
+                    inspections={local.data?.inspections ?? []}
+                    liveConnected={liveConnected}
+                    onOpenParcel={(parcelId) =>
+                      navigate(VIEW.MAPA, { parcelId })
+                    }
+                  />
+                )}
                 {isCoordinator && (
                   <FollowUpBoard
                     associationId={associationId}

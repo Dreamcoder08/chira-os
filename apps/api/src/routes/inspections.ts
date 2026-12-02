@@ -161,9 +161,11 @@ export function registerInspectionRoutes(
         response: { 200: S.InspectionSchema },
       },
     },
-    async (request) =>
-      ctx.scoped(request, async (client, principal) =>
-        idempotent(
+    async (request) => {
+      let tenantId = '';
+      const result = await ctx.scoped(request, async (client, principal) => {
+        tenantId = principal.associationId;
+        return idempotent(
           client,
           principal,
           request.body.operationId,
@@ -173,8 +175,15 @@ export function registerInspectionRoutes(
               new PostgresInspectionRepository(client, principal),
               principal,
             ).submit(request.params.id, request.body.expectedVersion),
-        ),
-      ),
+        );
+      });
+      ctx.events.publish(tenantId, {
+        type: 'inspection.submitted',
+        entityId: request.params.id,
+        at: new Date().toISOString(),
+      });
+      return result;
+    },
   );
 
   app.post<{ Params: { id: string }; Body: S.ReviewInput }>(
@@ -186,9 +195,11 @@ export function registerInspectionRoutes(
         response: { 200: S.InspectionSchema },
       },
     },
-    async (request) =>
-      ctx.scoped(request, async (client, principal) => {
+    async (request) => {
+      let tenantId = '';
+      const result = await ctx.scoped(request, async (client, principal) => {
         coordinator(principal);
+        tenantId = principal.associationId;
         return idempotent(
           client,
           principal,
@@ -205,7 +216,14 @@ export function registerInspectionRoutes(
               request.body.followUp,
             ),
         );
-      }),
+      });
+      ctx.events.publish(tenantId, {
+        type: 'inspection.reviewed',
+        entityId: request.params.id,
+        at: new Date().toISOString(),
+      });
+      return result;
+    },
   );
 
   app.get<{ Querystring: ReviewListQuery }>(

@@ -27,6 +27,8 @@ import { registerPhotoRoutes } from './routes/photos.ts';
 import { registerExportRoutes } from './routes/exports.ts';
 import { registerMemberRoutes } from './routes/members.ts';
 import { registerAuditRoutes } from './routes/audit.ts';
+import { registerEventRoutes } from './routes/events.ts';
+import { TenantEventBus } from './routes/events-bus.ts';
 
 export async function createApp(options: { logger?: boolean } = {}) {
   const origin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
@@ -254,13 +256,15 @@ export async function createApp(options: { logger?: boolean } = {}) {
     }
   });
 
-  const ctx: ApiContext = { pool, storage, scoped };
+  const events = new TenantEventBus();
+  const ctx: ApiContext = { pool, storage, events, scoped };
   registerParcelRoutes(app, ctx);
   registerInspectionRoutes(app, ctx);
   registerPhotoRoutes(app, ctx);
   registerExportRoutes(app, ctx);
   registerMemberRoutes(app, ctx);
   registerAuditRoutes(app, ctx);
+  registerEventRoutes(app, ctx);
 
   if (existsSync(resolve('apps/web/dist/index.html'))) {
     await app.register(fastifyStatic, {
