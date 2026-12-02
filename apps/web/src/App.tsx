@@ -9,6 +9,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   Inspection,
+  Member,
   Parcel,
 } from '../../../packages/contracts/src/schemas.ts';
 import {
@@ -58,6 +59,7 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<Parcel | null>(null);
   const [createParcel, setCreateParcel] = useState(false);
+  const [editingParcel, setEditingParcel] = useState<Parcel | null>(null);
   const [view, setViewState] = useState<View>(
     initialRoute?.view ?? VIEW.PARCELAS,
   );
@@ -127,9 +129,13 @@ export function App() {
   const closeSheets = useCallback(() => {
     setSelected(null);
     setCreateParcel(false);
+    setEditingParcel(null);
   }, []);
 
-  useDialogFocus(selected !== null || createParcel, closeSheets);
+  useDialogFocus(
+    selected !== null || createParcel || editingParcel !== null,
+    closeSheets,
+  );
 
   // A coordinator opens the review queue; a technician opens their parcels,
   // unless an explicit URL deep link was requested.
@@ -216,7 +222,20 @@ export function App() {
     }),
   });
 
-  // Reopening the app with pending work lands on the evidence, not on an empty
+  const membersQuery = useQuery({
+    queryKey: ['members', associationId],
+    enabled: !!profile && !!associationId && !!isCoordinator && online,
+    queryFn: async () => {
+      try {
+        return await request<Member[]>('/api/v1/members', associationId);
+      } catch {
+        return [];
+      }
+    },
+  });
+  const members = membersQuery.data ?? [];
+  const memberName = (userId: string) =>
+    members.find((member) => member.userId === userId)?.name ?? null;
   // list: a technician who reloads in the field must see what still has to be
   // sent. Runs once per session, so it never fights manual navigation or deep links.
   const opened = useRef(false);
@@ -462,8 +481,10 @@ export function App() {
             parcel={active}
             index={activeIndex}
             inspections={local.data?.inspections ?? []}
+            canEdit={!!isCoordinator && online}
             onClose={() => navigate(VIEW.MAPA, { parcelId: null })}
             onReport={() => navigate(VIEW.REPORTE, { parcelId: active.id })}
+            onEdit={() => setEditingParcel(active)}
             onNewInspection={() => {
               setSelected(active);
               setActiveId(null);
@@ -655,15 +676,32 @@ export function App() {
                             <strong>{parcel.hectares} ha</strong>Superficie
                           </span>
                           <span>
-                            <strong>Querecotillo</strong>Valle del Chira
+                            <strong>
+                              {memberName(parcel.assignedTo) ?? 'Querecotillo'}
+                            </strong>
+                            {memberName(parcel.assignedTo)
+                              ? 'Asignado'
+                              : 'Valle del Chira'}
                           </span>
                         </div>
-                        <button
-                          className="ds-btn ds-btn--secondary ds-btn--block"
-                          onClick={() => setSelected(parcel)}
-                        >
-                          Nueva inspección
-                        </button>
+                        <div className="ds-parcel-actions">
+                          <button
+                            className="ds-btn ds-btn--secondary ds-btn--block"
+                            onClick={() => setSelected(parcel)}
+                          >
+                            Nueva inspección
+                          </button>
+                          {isCoordinator && (
+                            <button
+                              type="button"
+                              className="ds-btn ds-btn--ghost"
+                              disabled={!online}
+                              onClick={() => setEditingParcel(parcel)}
+                            >
+                              Editar
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </article>
                   ))}
@@ -815,19 +853,30 @@ export function App() {
           </div>
         </div>
       )}
-      {createParcel && (
+      {(createParcel || editingParcel) && (
         <div className="ds-scrim">
           <div
             className="ds-sheet"
             role="dialog"
             aria-modal="true"
-            aria-label="Registrar parcela"
+            aria-label={editingParcel ? 'Editar parcela' : 'Registrar parcela'}
           >
             <ParcelForm
               associationId={associationId}
-              onCancel={() => setCreateParcel(false)}
-              onSaved={() => {
+              parcel={editingParcel}
+              members={members}
+              isCoordinator={!!isCoordinator}
+              onCancel={() => {
                 setCreateParcel(false);
+                setEditingParcel(null);
+              }}
+              onSaved={() => {
+                const wasEdit = editingParcel !== null;
+                setCreateParcel(false);
+                setEditingParcel(null);
+                setNotice(
+                  wasEdit ? 'Parcela actualizada.' : 'Parcela registrada.',
+                );
                 void reload();
               }}
             />

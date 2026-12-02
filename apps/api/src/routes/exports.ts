@@ -25,12 +25,13 @@ export function registerExportRoutes(
         features: rows.map((p) => ({
           type: 'Feature',
           id: p.id,
-          geometry: p.location,
+          geometry: p.boundary ?? p.location,
           properties: {
             name: p.name,
             producerName: p.producerName,
             crop: p.crop,
             hectares: p.hectares,
+            hasBoundary: Boolean(p.boundary),
           },
         })),
       };

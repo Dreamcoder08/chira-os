@@ -7,7 +7,7 @@ import type {
 } from '../../../../packages/domain/src/ports.ts';
 import type * as S from '../../../../packages/contracts/src/schemas.ts';
 
-export const parcelProjection = `id,name,producer_name AS "producerName",crop,hectares::float,ST_AsGeoJSON(location)::json AS location,assigned_to AS "assignedTo"`;
+export const parcelProjection = `id,name,producer_name AS "producerName",crop,hectares::float,ST_AsGeoJSON(location)::json AS location,ST_AsGeoJSON(boundary)::json AS boundary,assigned_to AS "assignedTo"`;
 
 export const inspectionProjection = `id,parcel_id AS "parcelId",author_id AS "authorId",notes,biosecurity,photo_ids AS "photoIds",plants_observed AS "plantsObserved",plants_affected AS "plantsAffected",status,version,to_char(observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "observedAt"`;
 
