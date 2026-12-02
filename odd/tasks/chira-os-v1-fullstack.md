@@ -37,3 +37,10 @@ L4. Verification & Close (2026-12-01):
   - Playwright E2E (`playwright.workspace.config.ts`) could not launch because Chromium headless binary is not installed in `~/.cache/ms-playwright` on this machine (`npx playwright install` required by operator).
   - Live PostGIS integration tests (`pnpm test:integration`) require running Docker/PostGIS with migrations `005` & `006` applied (`pnpm db:migrate`).
   - Local Node is `v26.13.1` vs `engines: >=24.19 <25` (same caveat as prior sessions).
+
+L5. Live PostGIS & Browser E2E Verification (2026-12-01):
+- Started PostGIS 17 (`docker compose up -d db --wait`), ran `scripts/migrate.ts` (migrations `005` & `006` applied cleanly) and `scripts/seed.ts`.
+- Added live integration suite `tests/integration/fullstack-v1.test.ts` verifying enriched `/health/ready`, token-safe `/api/v1/sessions`, coordinator-only PostGIS polygon `PATCH /api/v1/parcels/:id`, `GET /api/v1/members`, cursor pagination, follow-up transitions (`open -> in_progress -> resolved`) and `GET /api/v1/audit` against real PostGIS + forced RLS.
+- `RUN_INTEGRATION=1 vitest run tests/integration`: **6/6 files, 23/23 tests PASSED** (12.26s).
+- Added defensive `Array.isArray` guards in `App.tsx` (`membersQuery`, `reviewsQuery`, `auditQuery`), method-specific `/reviews` mock in `workspace.spec.ts`, and optional `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` support in `playwright.workspace.config.ts`.
+- `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/sbin/google-chrome-stable playwright test -c playwright.workspace.config.ts`: **26/26 desktop + mobile browser E2E tests PASSED** (39.1s).
