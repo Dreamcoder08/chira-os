@@ -30,6 +30,7 @@ yes confirmo te autorizo todo has lo que sea necesario y mas
 L3. Baseline (2026-12-01): clean `main` at `1a5f4b7`. Branch `feat/chira-os-v1-fullstack` created. Starting T1.
 
 L4. Verification & Close (2026-12-01):
+
 - Commits on `feat/chira-os-v1-fullstack`: T1 `01045b0`, T2 `4138501`, T3 `8e5621b`, T4 `cf3b455`, T5 `db40a0a`, T6 `ce661b0`, T7 `55d6dab` + verifier polish commit.
 - Independent read-only verifier (`7bb64f55-a771-4daf-ab2b-c99655c4981f`): PASS on S1-S3, 0 blockers. All 3 non-blocking observations applied: column-level `GRANT UPDATE (follow_up_status, follow_up_notes, resolved_at) ON reviews TO chira_app`, SSE live emission on `parcel.updated` and `follow_up.updated`, and `.prettierignore` for generated `docs/diagrams/`.
 - Verified checks: `tsc --noEmit` (0), `eslint .` (0), `depcruise` (0 violations, 86 modules / 209 deps), `prettier --check .` (0), `vitest run` (23/23 files, 126/126 tests), `vite build apps/web` (0), OpenAPI contracts regenerated.
@@ -39,6 +40,7 @@ L4. Verification & Close (2026-12-01):
   - Local Node is `v26.13.1` vs `engines: >=24.19 <25` (same caveat as prior sessions).
 
 L5. Live PostGIS & Browser E2E Verification (2026-12-01):
+
 - Started PostGIS 17 (`docker compose up -d db --wait`), ran `scripts/migrate.ts` (migrations `005` & `006` applied cleanly) and `scripts/seed.ts`.
 - Added live integration suite `tests/integration/fullstack-v1.test.ts` verifying enriched `/health/ready`, token-safe `/api/v1/sessions`, coordinator-only PostGIS polygon `PATCH /api/v1/parcels/:id`, `GET /api/v1/members`, cursor pagination, follow-up transitions (`open -> in_progress -> resolved`) and `GET /api/v1/audit` against real PostGIS + forced RLS.
 - `RUN_INTEGRATION=1 vitest run tests/integration`: **6/6 files, 23/23 tests PASSED** (12.26s).
