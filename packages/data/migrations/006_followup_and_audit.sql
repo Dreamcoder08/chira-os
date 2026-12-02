@@ -11,4 +11,4 @@ CREATE POLICY reviews_update ON reviews
   USING (current_member_role(association_id) = 'coordinator')
   WITH CHECK (current_member_role(association_id) = 'coordinator');
 
-GRANT UPDATE ON reviews TO chira_app;
+GRANT UPDATE (follow_up_status, follow_up_notes, resolved_at) ON reviews TO chira_app;
