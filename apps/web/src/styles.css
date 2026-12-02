@@ -2421,3 +2421,85 @@ input[type='checkbox'] {
   padding-top: 6px;
   border-top: 1px solid rgba(15, 26, 22, 0.06);
 }
+
+/* T6: Coordinator Agronomic Analytics Panel */
+.ds-analytics {
+  border: 1px solid rgba(15, 26, 22, 0.12);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: #fff;
+  margin-bottom: 16px;
+}
+.ds-analytics-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.ds-analytics-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.ds-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.ds-kpi-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f6f8f5;
+  border: 1px solid rgba(15, 26, 22, 0.08);
+  display: grid;
+  gap: 2px;
+}
+.ds-kpi-card span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #4b5c54;
+}
+.ds-kpi-card strong {
+  font-size: 20px;
+  color: #0f1a16;
+}
+.ds-kpi-card small {
+  font-size: 12px;
+  color: #4b5c54;
+}
+.ds-critical-list {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(15, 26, 22, 0.08);
+}
+.ds-critical-list h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #991b1b;
+}
+.ds-critical-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.ds-critical-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(185, 28, 28, 0.2);
+  background: #fef2f2;
+  color: #0f1a16;
+  cursor: pointer;
+  text-align: left;
+  font-size: 13px;
+}
+.ds-critical-row:hover {
+  background: #fee2e2;
+}

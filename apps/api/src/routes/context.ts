@@ -6,6 +6,7 @@ import type {
   Principal,
 } from '../../../../packages/domain/src/ports.ts';
 import type * as S from '../../../../packages/contracts/src/schemas.ts';
+import type { TenantEventBus } from './events-bus.ts';
 
 export const parcelProjection = `id,name,producer_name AS "producerName",crop,hectares::float,ST_AsGeoJSON(location)::json AS location,ST_AsGeoJSON(boundary)::json AS boundary,assigned_to AS "assignedTo"`;
 
@@ -53,6 +54,7 @@ export function uuid(value: unknown): value is string {
 export interface ApiContext {
   pool: Pool;
   storage: PhotoStorage;
+  events: TenantEventBus;
   scoped: <T>(
     request: FastifyRequest,
     action: (client: PoolClient, principal: Principal) => Promise<T>,
