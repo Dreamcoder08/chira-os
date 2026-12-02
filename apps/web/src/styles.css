@@ -2256,3 +2256,67 @@ input[type='checkbox'] {
     border-bottom: 1px solid #ccc;
   }
 }
+
+/* T2/T3: Parcel actions, inline GPS actions, agronomic map legend & draw toolbar */
+.ds-parcel-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ds-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 0;
+}
+.ds-map-legend {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 26, 22, 0.12);
+  font-size: 12px;
+  font-weight: 500;
+  color: #0f1a16;
+  backdrop-filter: blur(6px);
+}
+.ds-map-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ds-map-legend-item i {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  display: inline-block;
+}
+.ds-map-gps-status {
+  padding-left: 8px;
+  border-left: 1px solid rgba(15, 26, 22, 0.16);
+  color: #1d4ed8;
+}
+.ds-map-draw-bar {
+  position: absolute;
+  top: 60px;
+  left: 16px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(31, 92, 67, 0.28);
+  box-shadow: 0 8px 24px rgba(15, 26, 22, 0.12);
+  font-size: 13px;
+}
