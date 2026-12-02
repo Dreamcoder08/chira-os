@@ -4,6 +4,10 @@ import { idempotent } from '../../../../packages/data/src/idempotency.ts';
 import { PostgresInspectionRepository } from '../../../../packages/data/src/inspection-repository.ts';
 import { InspectionService } from '../../../../packages/domain/src/inspection-service.ts';
 import { DomainError } from '../../../../packages/domain/src/guardian.ts';
+import {
+  transitionFollowUp,
+  type FollowUpStatus,
+} from '../../../../packages/domain/src/follow-up.ts';
 import * as S from '../../../../packages/contracts/src/schemas.ts';
 import {
   coordinator,
@@ -221,14 +225,13 @@ export function registerInspectionRoutes(
         }
         params.push(limit + 1);
         return (
-          await client.query<{
-            inspectionId: string;
-            notes: string;
-            followUp: boolean;
-            createdAt: string;
-            createdAtIso: string;
-          }>(
-            `SELECT inspection_id AS "inspectionId",notes,follow_up AS "followUp",created_at AS "createdAt",to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAtIso" FROM reviews ${where} ORDER BY created_at DESC, inspection_id DESC LIMIT $${params.length}`,
+          await client.query<S.ReviewRecord & { createdAtIso: string }>(
+            `SELECT inspection_id AS "inspectionId",notes,follow_up AS "followUp",
+                    follow_up_status AS "followUpStatus",follow_up_notes AS "followUpNotes",
+                    CASE WHEN resolved_at IS NULL THEN NULL ELSE to_char(resolved_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END AS "resolvedAt",
+                    to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt",
+                    to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAtIso"
+             FROM reviews ${where} ORDER BY created_at DESC, inspection_id DESC LIMIT $${params.length}`,
             params,
           )
         ).rows;
@@ -243,5 +246,62 @@ export function registerInspectionRoutes(
         return rest;
       });
     },
+  );
+
+  app.patch<{ Params: { id: string }; Body: S.UpdateFollowUpInput }>(
+    '/api/v1/reviews/:id/follow-up',
+    {
+      schema: {
+        params: S.IdParams,
+        body: S.UpdateFollowUpSchema,
+        response: { 200: S.ReviewRecordSchema },
+      },
+    },
+    async (request) =>
+      ctx.scoped(request, async (client, principal) => {
+        coordinator(principal);
+        const existing = (
+          await client.query<{
+            inspectionId: string;
+            notes: string;
+            followUp: boolean;
+            followUpStatus: FollowUpStatus;
+            followUpNotes: string | null;
+          }>(
+            `SELECT inspection_id AS "inspectionId", notes, follow_up AS "followUp",
+                    follow_up_status AS "followUpStatus", follow_up_notes AS "followUpNotes"
+             FROM reviews WHERE inspection_id = $1`,
+            [request.params.id],
+          )
+        ).rows[0];
+        if (!existing || !existing.followUp) {
+          throw new DomainError('NOT_FOUND', 404);
+        }
+        const next = transitionFollowUp(
+          existing.followUpStatus,
+          request.body.status,
+          principal.role,
+          request.body.notes ?? existing.followUpNotes,
+        );
+        const updated = (
+          await client.query<S.ReviewRecord>(
+            `UPDATE reviews
+             SET follow_up_status = $1,
+                 follow_up_notes = $2,
+                 resolved_at = CASE WHEN $3 THEN now() ELSE resolved_at END
+             WHERE inspection_id = $4
+             RETURNING inspection_id AS "inspectionId", notes, follow_up AS "followUp",
+                       follow_up_status AS "followUpStatus", follow_up_notes AS "followUpNotes",
+                       CASE WHEN resolved_at IS NULL THEN NULL ELSE to_char(resolved_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END AS "resolvedAt",
+                       to_char(created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "createdAt"`,
+            [next.status, next.notes, next.resolved, request.params.id],
+          )
+        ).rows[0]!;
+        await new PostgresInspectionRepository(client, principal).audit(
+          next.resolved ? 'follow_up.resolved' : 'follow_up.updated',
+          request.params.id,
+        );
+        return updated;
+      }),
   );
 }
