@@ -1,6 +1,19 @@
 import { Type, type Static } from '@sinclair/typebox';
 
 export const Id = Type.String({ format: 'uuid' });
+export const PositionSchema = Type.Tuple([
+  Type.Number({ minimum: -180, maximum: 180 }),
+  Type.Number({ minimum: -90, maximum: 90 }),
+]);
+export const PolygonSchema = Type.Object(
+  {
+    type: Type.Literal('Polygon'),
+    coordinates: Type.Array(Type.Array(PositionSchema, { minItems: 4 }), {
+      minItems: 1,
+    }),
+  },
+  { additionalProperties: false },
+);
 export const ParcelSchema = Type.Object(
   {
     id: Id,
@@ -10,16 +23,39 @@ export const ParcelSchema = Type.Object(
     hectares: Type.Number({ exclusiveMinimum: 0, maximum: 10000 }),
     location: Type.Object({
       type: Type.Literal('Point'),
-      coordinates: Type.Tuple([
-        Type.Number({ minimum: -180, maximum: 180 }),
-        Type.Number({ minimum: -90, maximum: 90 }),
-      ]),
+      coordinates: PositionSchema,
     }),
+    boundary: Type.Optional(Type.Union([PolygonSchema, Type.Null()])),
     assignedTo: Type.String(),
   },
   { additionalProperties: false },
 );
-export const CreateParcelSchema = Type.Omit(ParcelSchema, ['id', 'assignedTo']);
+export const CreateParcelSchema = Type.Object(
+  {
+    name: Type.String({ minLength: 1, maxLength: 100 }),
+    producerName: Type.String({ minLength: 1, maxLength: 100 }),
+    crop: Type.String({ minLength: 1, maxLength: 100 }),
+    hectares: Type.Number({ exclusiveMinimum: 0, maximum: 10000 }),
+    location: Type.Object({
+      type: Type.Literal('Point'),
+      coordinates: PositionSchema,
+    }),
+    boundary: Type.Optional(Type.Union([PolygonSchema, Type.Null()])),
+    assignedTo: Type.Optional(Type.String({ minLength: 1 })),
+  },
+  { additionalProperties: false },
+);
+export const UpdateParcelSchema = Type.Partial(CreateParcelSchema, {
+  additionalProperties: false,
+});
+export const MemberSchema = Type.Object(
+  {
+    userId: Type.String(),
+    name: Type.String(),
+    role: Type.Union([Type.Literal('technician'), Type.Literal('coordinator')]),
+  },
+  { additionalProperties: false },
+);
 export const SamplingSchema = Type.Object(
   {
     plantsObserved: Type.Integer({ minimum: 1, maximum: 500 }),
@@ -74,3 +110,6 @@ export type EditInspectionInput = Static<typeof EditInspectionSchema>;
 export type ReviewInput = Static<typeof ReviewSchema>;
 export type OperationInput = Static<typeof OperationSchema>;
 export type CreateParcelInput = Static<typeof CreateParcelSchema>;
+export type UpdateParcelInput = Static<typeof UpdateParcelSchema>;
+export type Member = Static<typeof MemberSchema>;
+export type Polygon = Static<typeof PolygonSchema>;

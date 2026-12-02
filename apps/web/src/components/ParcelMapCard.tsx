@@ -11,18 +11,22 @@ interface ParcelMapCardProps {
   parcel: Parcel;
   index: number;
   inspections: Inspection[];
+  canEdit?: boolean;
   onClose: () => void;
   onReport: () => void;
   onNewInspection: () => void;
+  onEdit?: () => void;
 }
 
 export function ParcelMapCard({
   parcel,
   index,
   inspections,
+  canEdit = false,
   onClose,
   onReport,
   onNewInspection,
+  onEdit,
 }: ParcelMapCardProps) {
   const history = parcelHistory(inspections, parcel.id);
 
@@ -88,6 +92,11 @@ export function ParcelMapCard({
       <button className="ds-btn ds-btn--secondary" onClick={onReport}>
         Ver reporte
       </button>
+      {canEdit && onEdit && (
+        <button className="ds-btn ds-btn--secondary" onClick={onEdit}>
+          Editar parcela
+        </button>
+      )}
       <button className="ds-btn ds-btn--primary" onClick={onNewInspection}>
         Nueva inspección
       </button>
