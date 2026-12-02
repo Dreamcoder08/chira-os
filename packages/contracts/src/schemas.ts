@@ -102,6 +102,40 @@ export const ReviewSchema = Type.Object(
   },
   { additionalProperties: false },
 );
+export const FollowUpStatusSchema = Type.Union([
+  Type.Literal('open'),
+  Type.Literal('in_progress'),
+  Type.Literal('resolved'),
+]);
+export const UpdateFollowUpSchema = Type.Object(
+  {
+    status: FollowUpStatusSchema,
+    notes: Type.Optional(Type.String({ maxLength: 2000 })),
+  },
+  { additionalProperties: false },
+);
+export const ReviewRecordSchema = Type.Object(
+  {
+    inspectionId: Id,
+    notes: Type.String(),
+    followUp: Type.Boolean(),
+    followUpStatus: FollowUpStatusSchema,
+    followUpNotes: Type.Union([Type.String(), Type.Null()]),
+    resolvedAt: Type.Union([Type.String(), Type.Null()]),
+    createdAt: Type.String(),
+  },
+  { additionalProperties: false },
+);
+export const AuditEventSchema = Type.Object(
+  {
+    id: Id,
+    actorId: Type.String(),
+    action: Type.String(),
+    entityId: Id,
+    createdAt: Type.String(),
+  },
+  { additionalProperties: false },
+);
 export const IdParams = Type.Object({ id: Id });
 export const PhotoParams = Type.Object({ id: Id, photoId: Id });
 export type Parcel = Static<typeof ParcelSchema>;
@@ -113,3 +147,7 @@ export type CreateParcelInput = Static<typeof CreateParcelSchema>;
 export type UpdateParcelInput = Static<typeof UpdateParcelSchema>;
 export type Member = Static<typeof MemberSchema>;
 export type Polygon = Static<typeof PolygonSchema>;
+export type FollowUpStatus = Static<typeof FollowUpStatusSchema>;
+export type UpdateFollowUpInput = Static<typeof UpdateFollowUpSchema>;
+export type ReviewRecord = Static<typeof ReviewRecordSchema>;
+export type AuditEvent = Static<typeof AuditEventSchema>;

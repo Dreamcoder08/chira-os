@@ -2320,3 +2320,104 @@ input[type='checkbox'] {
   box-shadow: 0 8px 24px rgba(15, 26, 22, 0.12);
   font-size: 13px;
 }
+
+/* T5: Photo lightbox, follow-up board & audit trail */
+.ds-photo-thumb {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.ds-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(10, 18, 15, 0.9);
+  display: flex;
+  flex-direction: column;
+}
+.ds-lightbox-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 18px;
+  color: #f8faf8;
+  font-size: 14px;
+  font-weight: 500;
+}
+.ds-lightbox-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ds-lightbox-stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 16px;
+}
+.ds-lightbox-img {
+  max-width: 92vw;
+  max-height: 82vh;
+  border-radius: 10px;
+  cursor: zoom-in;
+  transition: transform 0.2s ease;
+}
+.ds-lightbox-img.is-zoomed {
+  transform: scale(1.85);
+  cursor: zoom-out;
+}
+.ds-followup-wrap {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ds-followup-panel,
+.ds-audit-panel {
+  border: 1px solid rgba(15, 26, 22, 0.12);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fff;
+}
+.ds-followup-panel > summary,
+.ds-audit-panel > summary {
+  cursor: pointer;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ds-followup-list,
+.ds-audit-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.ds-followup-item {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding-top: 8px;
+  border-top: 1px solid rgba(15, 26, 22, 0.08);
+}
+.ds-followup-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.ds-audit-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(15, 26, 22, 0.06);
+}

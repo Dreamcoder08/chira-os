@@ -8,10 +8,12 @@ import {
 } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AuditEvent,
   Inspection,
   Member,
   Parcel,
   Polygon,
+  ReviewRecord,
 } from '../../../packages/contracts/src/schemas.ts';
 import {
   db,
@@ -36,6 +38,8 @@ import {
 import { WorkspaceFilters } from './components/WorkspaceFilters.tsx';
 import { AppShell } from './components/AppShell.tsx';
 import { ParcelMapCard } from './components/ParcelMapCard.tsx';
+import { PhotoLightbox } from './components/PhotoLightbox.tsx';
+import { FollowUpBoard } from './components/FollowUpBoard.tsx';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import {
   VIEW,
@@ -61,6 +65,9 @@ export function App() {
   const [selected, setSelected] = useState<Parcel | null>(null);
   const [createParcel, setCreateParcel] = useState(false);
   const [editingParcel, setEditingParcel] = useState<Parcel | null>(null);
+  const [lightbox, setLightbox] = useState<{ url: string; alt: string } | null>(
+    null,
+  );
   const [view, setViewState] = useState<View>(
     initialRoute?.view ?? VIEW.PARCELAS,
   );
@@ -237,6 +244,32 @@ export function App() {
   const members = membersQuery.data ?? [];
   const memberName = (userId: string) =>
     members.find((member) => member.userId === userId)?.name ?? null;
+
+  const reviewsQuery = useQuery({
+    queryKey: ['reviews', associationId],
+    enabled: !!profile && !!associationId && !!isCoordinator && online,
+    queryFn: async () => {
+      try {
+        return await request<ReviewRecord[]>('/api/v1/reviews', associationId);
+      } catch {
+        return [];
+      }
+    },
+  });
+  const auditQuery = useQuery({
+    queryKey: ['audit', associationId],
+    enabled: !!profile && !!associationId && !!isCoordinator && online,
+    queryFn: async () => {
+      try {
+        return await request<AuditEvent[]>(
+          '/api/v1/audit?limit=25',
+          associationId,
+        );
+      } catch {
+        return [];
+      }
+    },
+  });
   // list: a technician who reloads in the field must see what still has to be
   // sent. Runs once per session, so it never fights manual navigation or deep links.
   const opened = useRef(false);
@@ -777,6 +810,26 @@ export function App() {
                     {inspections.filter((i) => i.status === 'reviewed').length}
                   </span>
                 </div>
+                {isCoordinator && (
+                  <FollowUpBoard
+                    associationId={associationId}
+                    reviews={reviewsQuery.data ?? []}
+                    auditEvents={auditQuery.data ?? []}
+                    parcelNameForInspection={(inspectionId) => {
+                      const hit = (local.data?.inspections ?? []).find(
+                        (item) => item.id === inspectionId,
+                      );
+                      return hit
+                        ? name(hit.parcelId)
+                        : 'Parcela de la asociación';
+                    }}
+                    online={online}
+                    onUpdated={() => {
+                      void reviewsQuery.refetch();
+                      void auditQuery.refetch();
+                    }}
+                  />
+                )}
                 <WorkspaceFilters
                   subject="inspecciones"
                   search={inspectionSearch}
@@ -820,7 +873,12 @@ export function App() {
                       parcelName={name(inspection.parcelId)}
                       associationId={associationId}
                       isCoordinator={!!isCoordinator}
-                      onChanged={() => void reload()}
+                      onChanged={() => {
+                        void reload();
+                        void reviewsQuery.refetch();
+                        void auditQuery.refetch();
+                      }}
+                      onOpenPhoto={(url, alt) => setLightbox({ url, alt })}
                     />
                   ))}
                 </div>
@@ -923,6 +981,13 @@ export function App() {
             />
           </div>
         </div>
+      )}
+      {lightbox && (
+        <PhotoLightbox
+          url={lightbox.url}
+          alt={lightbox.alt}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </AppShell>
   );
