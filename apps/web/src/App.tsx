@@ -11,6 +11,7 @@ import type {
   Inspection,
   Member,
   Parcel,
+  Polygon,
 } from '../../../packages/contracts/src/schemas.ts';
 import {
   db,
@@ -438,7 +439,37 @@ export function App() {
             <Suspense
               fallback={<p className="ds-map-loading">Cargando mapa…</p>}
             >
-              <ParcelMap parcels={parcels} activeId={active?.id} />
+              <ParcelMap
+                parcels={parcels}
+                inspections={local.data?.inspections ?? []}
+                activeId={active?.id}
+                onSelectParcel={(parcelId) => navigate(VIEW.MAPA, { parcelId })}
+                onSaveBoundary={
+                  isCoordinator && online
+                    ? async (
+                        parcelId: string,
+                        boundary: Polygon,
+                        estimatedHectares: number,
+                      ) => {
+                        await request(
+                          `/api/v1/parcels/${parcelId}`,
+                          associationId,
+                          {
+                            method: 'PATCH',
+                            body: JSON.stringify({
+                              boundary,
+                              ...(estimatedHectares > 0
+                                ? { hectares: estimatedHectares }
+                                : {}),
+                            }),
+                          },
+                        );
+                        setNotice('Perímetro de parcela guardado.');
+                        await reload();
+                      }
+                    : undefined
+                }
+              />
             </Suspense>
             <p className="ds-map-note">
               Referencia geográfica local. No incluye imágenes satelitales ni
