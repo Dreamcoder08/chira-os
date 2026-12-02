@@ -1,7 +1,16 @@
 # CHIRA OS v1 Full-Stack Production Polish
 
 Objective: deliver the full-stack 10/10 production upgrade of CHIRA OS Guardian on PostGIS 17 + Fastify 5 + pg-boss + React 19 PWA. Branch: `feat/chira-os-v1-fullstack`.
-Delivery: `ask-on-risk` (default; local work-unit commits only, no push/PR/deploy until requested); forecast ~2,200 authored changed lines across 7 vertical slices (~300–450 lines/slice). Test runners: `pnpm check`, `pnpm test:integration`, `pnpm test:e2e`.
+Delivery: `feature-branch-chain` (user selected 2026-12-01); tracker branch `feat/chira-os-v1-tracker` -> `main` (Draft) with 7 child PR slices:
+
+- Slice 1 (`feat/chira-os-v1-01-routing-pagination`): `01045b0` (T1, `size:exception` recommended — modular API extraction + App.tsx decomposition)
+- Slice 2 (`feat/chira-os-v1-02-parcel-polygons`): `4138501` (T2, PostGIS polygon migration 005 + PATCH parcel + members)
+- Slice 3 (`feat/chira-os-v1-03-agronomic-map`): `8e5621b` (T3, incidence map + live GPS + polygon drawing)
+- Slice 4 (`feat/chira-os-v1-04-offline-sync`): `cf3b455` (T4, resilient per-draft sync + conflict actions + PWA asset cache)
+- Slice 5 (`feat/chira-os-v1-05-evidence-followup`): `db40a0a` (T5, photo lightbox + migration 006 follow-up lifecycle + audit trail)
+- Slice 6 (`feat/chira-os-v1-06-analytics-sse`): `ce661b0` (T6, coordinator analytics + tenant-scoped SSE + filtered exports)
+- Slice 7 (`feat/chira-os-v1-07-hardening-e2e`): `55d6dab..HEAD` (T7, trustProxy + DB readiness + sessions + OpenAPI + verifier hardening + live PostGIS/E2E suite)
+  Test runners: `pnpm check`, `pnpm test:integration`, `pnpm test:e2e`.
 
 ## Specs
 
