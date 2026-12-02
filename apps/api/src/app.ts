@@ -29,6 +29,7 @@ import { registerMemberRoutes } from './routes/members.ts';
 import { registerAuditRoutes } from './routes/audit.ts';
 import { registerEventRoutes } from './routes/events.ts';
 import { TenantEventBus } from './routes/events-bus.ts';
+import { parseTrustProxy } from './routes/runtime-config.ts';
 
 export async function createApp(options: { logger?: boolean } = {}) {
   const origin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
@@ -52,7 +53,7 @@ export async function createApp(options: { logger?: boolean } = {}) {
           },
     logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: 64 * 1024,
-    trustProxy: false,
+    trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     ajv: {
       customOptions: {
         removeAdditional: false,
@@ -228,8 +229,34 @@ export async function createApp(options: { logger?: boolean } = {}) {
     },
     async () => ({ status: 'ok' }),
   );
+  const startedAt = Date.now();
   app.get('/health/ready', async () => {
+    const start = performance.now();
     await pool.query('SELECT 1');
+    return {
+      status: 'ok',
+      uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
+      dbLatencyMs: Math.round(performance.now() - start),
+    };
+  });
+  app.get('/api/v1/sessions', async (request) => {
+    await currentUser(request);
+    const sessions = await auth.api.listSessions({
+      headers: webHeaders(request),
+    });
+    return sessions.map((session) => ({
+      id: session.id,
+      userAgent: session.userAgent ?? null,
+      ipAddress: session.ipAddress ?? null,
+      createdAt: session.createdAt,
+      expiresAt: session.expiresAt,
+    }));
+  });
+  app.post('/api/v1/sessions/revoke-others', async (request) => {
+    await currentUser(request);
+    await auth.api.revokeOtherSessions({
+      headers: webHeaders(request),
+    });
     return { status: 'ok' };
   });
   app.get('/api/v1/session', async (request) => {

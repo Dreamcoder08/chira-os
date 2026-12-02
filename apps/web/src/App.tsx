@@ -968,6 +968,30 @@ export function App() {
               <footer className="ds-footer">
                 CHIRA OS <span>Guardian · Hecho para el trabajo de campo.</span>
                 <span>Las observaciones requieren evaluación agronómica.</span>
+                {online && (
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      void request(
+                        '/api/v1/sessions/revoke-others',
+                        undefined,
+                        { method: 'POST' },
+                      )
+                        .then(() =>
+                          setNotice('Otras sesiones activas cerradas.'),
+                        )
+                        .catch(() =>
+                          setNotice(
+                            'No se pudieron cerrar las otras sesiones.',
+                          ),
+                        );
+                    }}
+                  >
+                    Cerrar otras sesiones
+                  </button>
+                )}
               </footer>
             </div>
           </div>
