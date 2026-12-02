@@ -3,7 +3,7 @@ import type {
   Inspection,
   Parcel,
 } from '../../../../packages/contracts/src/schemas.ts';
-import { ApiError, getParcels, request } from './api.ts';
+import { ApiError, getParcels, request, requestAllPages } from './api.ts';
 import { logoutPending } from './logout.ts';
 
 export type Profile = {
@@ -53,7 +53,7 @@ export async function storeProfile(profile: Profile) {
 export async function prepareOffline(associationId: string) {
   const [parcels, inspections] = await Promise.all([
     getParcels(associationId),
-    request<Inspection[]>('/api/v1/inspections', associationId),
+    requestAllPages<Inspection>('/api/v1/inspections', associationId),
   ]);
   await db.transaction('rw', db.parcels, db.inspections, async () => {
     await db.parcels.where('associationId').equals(associationId).delete();
