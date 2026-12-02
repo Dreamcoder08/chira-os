@@ -3,6 +3,7 @@ import type { Inspection } from '../../../../packages/contracts/src/schemas.ts';
 import { db, type Draft } from '../lib/offline.ts';
 import { request } from '../lib/api.ts';
 import { formatPercent } from '../lib/incidence.ts';
+import { prepareDraftRetry } from '../lib/sync-queue.ts';
 
 // A draft keeps its photos as blobs in IndexedDB, so they have no server URL
 // yet. Without this the technician sees an empty card and cannot tell whether
@@ -41,6 +42,7 @@ export function InspectionCard({
   isCoordinator,
   draft,
   onChanged,
+  onOpenPhoto,
 }: {
   inspection: Inspection;
   parcelName: string;
@@ -48,6 +50,7 @@ export function InspectionCard({
   isCoordinator: boolean;
   draft?: Draft;
   onChanged: () => void;
+  onOpenPhoto?: (url: string, alt: string) => void;
 }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,6 +65,7 @@ export function InspectionCard({
       : inspection.status === 'submitted'
         ? 'Enviada'
         : 'Borrador en servidor';
+
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -90,25 +94,40 @@ export function InspectionCard({
       setBusy(false);
     }
   }
+
   async function recover() {
     if (!draft) return;
     // Keep original evidence locally; the user explicitly creates a distinct inspection.
     const id = crypto.randomUUID();
     await db.transaction('rw', db.drafts, async () => {
       await db.drafts.add({
-        ...draft,
+        ...prepareDraftRetry(draft, 0),
         id,
-        expectedVersion: 0,
-        state: 'pending',
-        error: undefined,
-        saveOperationId: crypto.randomUUID(),
-        submitOperationId: crypto.randomUUID(),
         photos: draft.photos.map((p) => ({ ...p, id: crypto.randomUUID() })),
       });
       await db.drafts.delete(draft.id);
     });
     onChanged();
   }
+
+  async function retryBlocked() {
+    if (!draft) return;
+    await db.drafts.put(prepareDraftRetry(draft, draft.expectedVersion));
+    onChanged();
+  }
+
+  async function discardDraft() {
+    if (!draft) return;
+    if (
+      !window.confirm(
+        '¿Descartar este borrador local? Esta acción no afecta registros ya enviados al servidor.',
+      )
+    )
+      return;
+    await db.drafts.delete(draft.id);
+    onChanged();
+  }
+
   return (
     <article className="panel inspection-card">
       <div className="section-heading">
@@ -137,39 +156,75 @@ export function InspectionCard({
       )}
       {!draft && inspection.photoIds.length > 0 && (
         <div className="photos">
-          {inspection.photoIds.map((id) => (
-            <a
-              key={id}
-              href={`/api/v1/photos/${id}?associationId=${associationId}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <img
-                src={`/api/v1/photos/${id}?associationId=${associationId}`}
-                alt="Evidencia de inspección"
-                loading="lazy"
-              />
-            </a>
-          ))}
+          {inspection.photoIds.map((id, index) => {
+            const url = `/api/v1/photos/${id}?associationId=${associationId}`;
+            const alt = `Evidencia ${index + 1} de ${parcelName}`;
+            if (onOpenPhoto) {
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className="ds-photo-thumb"
+                  aria-label={`Ampliar ${alt}`}
+                  onClick={() => onOpenPhoto(url, alt)}
+                >
+                  <img src={url} alt={alt} loading="lazy" />
+                </button>
+              );
+            }
+            return (
+              <a key={id} href={url} target="_blank" rel="noreferrer">
+                <img src={url} alt={alt} loading="lazy" />
+              </a>
+            );
+          })}
         </div>
       )}
       {draft?.state === 'conflict' && (
         <div className="conflict">
           <p>
-            El servidor tiene otra versión. Tu registro sigue en este
-            dispositivo. Puedes conservarlo como una inspección nueva; no se
-            sobrescribirá la evidencia anterior.
+            El servidor tiene otra versión ({draft.error ?? 'VERSION_CONFLICT'}
+            ). Tu registro sigue en este dispositivo. Puedes conservarlo como
+            una inspección nueva sin sobrescribir la evidencia anterior, o
+            descartarlo.
           </p>
-          <button className="secondary" onClick={() => void recover()}>
-            Conservar como nueva inspección
-          </button>
+          <div className="ds-inline-actions">
+            <button className="secondary" onClick={() => void recover()}>
+              Conservar como nueva inspección
+            </button>
+            <button
+              type="button"
+              className="ds-btn ds-btn--ghost"
+              onClick={() => void discardDraft()}
+            >
+              Descartar borrador
+            </button>
+          </div>
         </div>
       )}
       {draft?.state === 'blocked' && (
-        <p className="error">
-          El servidor rechazó este envío ({draft.error}). Conservamos el
-          borrador; solicita revisión del coordinador antes de reintentar.
-        </p>
+        <div className="conflict">
+          <p className="error">
+            El servidor rechazó este envío ({draft.error}). Conservamos el
+            borrador; solicita revisión del coordinador antes de reintentar.
+          </p>
+          <div className="ds-inline-actions">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void retryBlocked()}
+            >
+              Reintentar envío
+            </button>
+            <button
+              type="button"
+              className="ds-btn ds-btn--ghost"
+              onClick={() => void discardDraft()}
+            >
+              Descartar borrador
+            </button>
+          </div>
+        </div>
       )}
       {isCoordinator && !draft && inspection.status === 'submitted' && (
         <form className="review-form" onSubmit={review}>

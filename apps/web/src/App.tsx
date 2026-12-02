@@ -252,8 +252,18 @@ export function App() {
     if (!associationId || !navigator.onLine) return;
     setBusy(true);
     try {
-      await synchronize(associationId);
-      setNotice('Trabajo sincronizado.');
+      const summary = await synchronize(associationId);
+      if (summary.conflicted || summary.blocked || summary.failed) {
+        const parts: string[] = [];
+        if (summary.synced) parts.push(`${summary.synced} sincronizado(s)`);
+        if (summary.conflicted)
+          parts.push(`${summary.conflicted} en conflicto`);
+        if (summary.blocked) parts.push(`${summary.blocked} bloqueado(s)`);
+        if (summary.failed) parts.push(`${summary.failed} pendiente(s)`);
+        setNotice(`Sincronización parcial: ${parts.join(' · ')}.`);
+      } else {
+        setNotice('Trabajo sincronizado.');
+      }
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setProfile(null);
