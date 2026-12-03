@@ -346,64 +346,183 @@ button:disabled,
 
 .ds-shell {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-columns: 244px minmax(0, 1fr);
   height: 100dvh;
   background: var(--canvas);
+  transition: grid-template-columns var(--dur-2) var(--ease);
+}
+
+.ds-shell[data-sidebar-collapsed='true'] {
+  grid-template-columns: 68px minmax(0, 1fr);
 }
 
 .ds-rail {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 14px 0 16px;
+  gap: 10px;
+  padding: 14px 12px 14px;
   background: var(--ink-900);
+  border-right: 1px solid color-mix(in oklab, #fff 8%, transparent);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ds-shell[data-sidebar-collapsed='true'] .ds-rail {
+  align-items: center;
+  padding: 14px 8px;
+}
+
+.ds-rail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ds-shell[data-sidebar-collapsed='true'] .ds-rail-top {
+  flex-direction: column;
+  gap: 10px;
 }
 
 .ds-rail-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 4px 6px 4px 4px;
+  border-radius: var(--radius-1);
+  color: var(--sand-50);
+}
+
+.ds-rail-brand:focus-visible {
+  outline-color: var(--lime-300);
+}
+
+.ds-rail-mark {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  margin-bottom: 14px;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-1);
   background: color-mix(in oklab, var(--lime-300) 18%, transparent);
 }
 
-.ds-rail-brand img {
-  width: 22px;
-  height: 22px;
+.ds-rail-mark img {
+  width: 20px;
+  height: 20px;
+}
+
+.ds-rail-wordmark {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  color: var(--sand-50);
+}
+
+.ds-rail-wordmark b {
+  font-weight: 500;
+  color: var(--lime-300);
+}
+
+.ds-rail-toggle {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--ink-300);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.ds-rail-toggle:hover {
+  background: color-mix(in oklab, #fff 10%, transparent);
+  color: var(--sand-50);
+}
+
+.ds-rail-toggle:focus-visible {
+  outline-color: var(--lime-300);
+}
+
+.ds-rail-select {
+  display: grid;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: var(--radius-1);
+  background: color-mix(in oklab, #fff 6%, transparent);
+  border: 1px solid color-mix(in oklab, #fff 10%, transparent);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-300);
+}
+
+.ds-rail-select select {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--sand-50);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.ds-rail-select option {
+  color: var(--ink-900);
+  background: var(--sand-50);
 }
 
 .ds-rail-nav {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  width: 100%;
 }
 
 .ds-rail-item {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 144px;
-  min-height: 44px;
-  padding: 8px 12px;
-  font-size: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
   border-radius: var(--radius-1);
-  color: var(--ink-300);
+  color: color-mix(in oklab, var(--sand-50) 74%, transparent);
   transition:
     background var(--dur-2) var(--ease),
     color var(--dur-2) var(--ease);
 }
 
+.ds-shell[data-sidebar-collapsed='true'] .ds-rail-item {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
 .ds-rail-item:hover {
   background: color-mix(in oklab, #fff 10%, transparent);
-  color: #fff;
+  color: var(--sand-50);
 }
 
 .ds-rail-item[aria-current='page'] {
   background: var(--lime-300);
   color: var(--ink-900);
+  font-weight: 600;
 }
 
 .ds-rail-item:focus-visible {
@@ -412,16 +531,119 @@ button:disabled,
 
 .ds-rail-bottom {
   margin-top: auto;
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding-top: 12px;
+  border-top: 1px solid color-mix(in oklab, #fff 10%, transparent);
+}
+
+.ds-rail-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ds-shell[data-sidebar-collapsed='true'] .ds-rail-status {
+  justify-content: center;
+}
+
+.ds-rail-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.ds-rail-chip.is-online {
+  background: color-mix(in oklab, var(--lime-300) 16%, transparent);
+  color: var(--lime-300);
+}
+
+.ds-rail-chip.is-offline {
+  background: color-mix(in oklab, var(--clay-500) 24%, transparent);
+  color: var(--sand-50);
+}
+
+.ds-rail-chip.is-demo {
+  background: color-mix(in oklab, #fff 8%, transparent);
+  color: var(--ink-300);
+}
+
+.ds-rail-account {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px;
+  border-radius: var(--radius-1);
+  background: color-mix(in oklab, #fff 6%, transparent);
+}
+
+.ds-shell[data-sidebar-collapsed='true'] .ds-rail-account {
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 4px;
+}
+
+.ds-rail-user {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+
+.ds-rail-user strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--sand-50);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-rail-user span {
+  font-size: 11px;
+  color: var(--ink-300);
+}
+
+.ds-rail-logout {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-1);
+  background: transparent;
+  color: var(--ink-300);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease);
+}
+
+.ds-rail-logout:hover {
+  background: color-mix(in oklab, #fff 12%, transparent);
+  color: var(--sand-50);
+}
+
+.ds-rail-logout:focus-visible {
+  outline-color: var(--lime-300);
 }
 
 .ds-avatar {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
-  background: color-mix(in oklab, #fff 14%, transparent);
-  color: var(--sand-50);
+  background: color-mix(in oklab, var(--lime-300) 20%, transparent);
+  color: var(--lime-300);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -429,9 +651,15 @@ button:disabled,
 
 .ds-main {
   display: grid;
-  grid-template-rows: 60px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-width: 0;
   min-height: 0;
+}
+
+@media (max-width: 1023px) {
+  .ds-main {
+    grid-template-rows: 56px minmax(0, 1fr);
+  }
 }
 
 /* -------------------------------------------------------------- topbar */
@@ -1290,19 +1518,26 @@ button:disabled,
 .ds-footer {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
+  align-items: center;
+  gap: 6px 16px;
   margin-top: 18px;
   padding-top: 14px;
   border-top: 1px solid var(--line);
   font-size: 10.5px;
   color: var(--ink-500);
 }
+.ds-footer .ds-btn {
+  margin-left: auto;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
 
 /* --------------------------------------------------------------- toast */
 
 .ds-notice {
   position: fixed;
-  top: 72px;
+  top: 16px;
   left: 50%;
   z-index: 40;
   max-width: min(520px, calc(100vw - 32px));
@@ -2259,9 +2494,13 @@ input[type='checkbox'] {
 
 /* T2/T3: Parcel actions, inline GPS actions, agronomic map legend & draw toolbar */
 .ds-parcel-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
   gap: 8px;
   align-items: center;
+}
+.ds-parcel-actions .ds-btn {
+  white-space: nowrap;
 }
 .ds-inline-actions {
   display: flex;
@@ -2281,17 +2520,19 @@ input[type='checkbox'] {
   align-items: center;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(15, 26, 22, 0.12);
+  background: color-mix(in oklab, var(--sand-50) 92%, transparent);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
   font-size: 12px;
   font-weight: 500;
-  color: #0f1a16;
-  backdrop-filter: blur(6px);
+  color: var(--ink-900);
+  backdrop-filter: blur(8px);
 }
 .ds-map-legend-item {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  font-variant-numeric: tabular-nums;
 }
 .ds-map-legend-item i {
   width: 9px;
@@ -2301,8 +2542,9 @@ input[type='checkbox'] {
 }
 .ds-map-gps-status {
   padding-left: 8px;
-  border-left: 1px solid rgba(15, 26, 22, 0.16);
-  color: #1d4ed8;
+  border-left: 1px solid var(--line-strong);
+  color: var(--agave-700);
+  font-variant-numeric: tabular-nums;
 }
 .ds-map-draw-bar {
   position: absolute;
@@ -2314,11 +2556,12 @@ input[type='checkbox'] {
   gap: 8px;
   align-items: center;
   padding: 8px 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid rgba(31, 92, 67, 0.28);
-  box-shadow: 0 8px 24px rgba(15, 26, 22, 0.12);
+  border-radius: var(--radius-2);
+  background: color-mix(in oklab, var(--surface-raised) 96%, transparent);
+  border: 1px solid color-mix(in oklab, var(--agave-600) 32%, transparent);
+  box-shadow: var(--shadow-2);
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 /* T5: Photo lightbox, follow-up board & audit trail */
@@ -2327,14 +2570,15 @@ input[type='checkbox'] {
   border: 0;
   background: transparent;
   cursor: zoom-in;
-  border-radius: 8px;
+  border-radius: var(--radius-1);
   overflow: hidden;
 }
 .ds-lightbox {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(10, 18, 15, 0.9);
+  background: color-mix(in oklab, var(--ink-900) 92%, transparent);
+  backdrop-filter: blur(8px);
   display: flex;
   flex-direction: column;
 }
@@ -2343,7 +2587,7 @@ input[type='checkbox'] {
   justify-content: space-between;
   align-items: center;
   padding: 12px 18px;
-  color: #f8faf8;
+  color: var(--sand-50);
   font-size: 14px;
   font-weight: 500;
 }
@@ -2362,9 +2606,9 @@ input[type='checkbox'] {
 .ds-lightbox-img {
   max-width: 92vw;
   max-height: 82vh;
-  border-radius: 10px;
+  border-radius: var(--radius-1);
   cursor: zoom-in;
-  transition: transform 0.2s ease;
+  transition: transform var(--dur-2) var(--ease);
 }
 .ds-lightbox-img.is-zoomed {
   transform: scale(1.85);
@@ -2372,23 +2616,29 @@ input[type='checkbox'] {
 }
 .ds-followup-wrap {
   display: grid;
-  gap: 12px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
 }
 .ds-followup-panel,
 .ds-audit-panel {
-  border: 1px solid rgba(15, 26, 22, 0.12);
-  border-radius: 12px;
-  padding: 12px 14px;
-  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  padding: 10px 14px;
+  background: var(--surface-raised);
 }
 .ds-followup-panel > summary,
 .ds-audit-panel > summary {
   cursor: pointer;
+  font-size: 13px;
   font-weight: 600;
+  color: var(--ink-900);
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  min-height: 28px;
+  list-style: none;
 }
 .ds-followup-list,
 .ds-audit-list {
@@ -2405,7 +2655,7 @@ input[type='checkbox'] {
   gap: 10px;
   align-items: center;
   padding-top: 8px;
-  border-top: 1px solid rgba(15, 26, 22, 0.08);
+  border-top: 1px solid var(--line);
 }
 .ds-followup-controls {
   display: flex;
@@ -2417,66 +2667,76 @@ input[type='checkbox'] {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 13px;
+  font-size: 12.5px;
+  color: var(--ink-700);
   padding-top: 6px;
-  border-top: 1px solid rgba(15, 26, 22, 0.06);
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
 }
 
-/* T6: Coordinator Agronomic Analytics Panel */
+/* T6: Coordinator Agronomic Analytics Panel (Calm Design 2026, token-driven) */
 .ds-analytics {
-  border: 1px solid rgba(15, 26, 22, 0.12);
-  border-radius: 14px;
-  padding: 14px 16px;
-  background: #fff;
-  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  padding: 12px 14px;
+  background: var(--surface-raised);
+  margin-bottom: 12px;
 }
 .ds-analytics-head {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .ds-analytics-head h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 14px;
+  letter-spacing: -0.01em;
 }
 .ds-kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 .ds-kpi-card {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: #f6f8f5;
-  border: 1px solid rgba(15, 26, 22, 0.08);
+  padding: 8px 12px;
+  border-radius: var(--radius-1);
+  background: var(--sand-50);
+  border: 1px solid var(--line);
   display: grid;
   gap: 2px;
 }
 .ds-kpi-card span {
-  font-size: 11px;
+  font-size: 10.5px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #4b5c54;
+  letter-spacing: 0.08em;
+  color: var(--ink-500);
 }
 .ds-kpi-card strong {
-  font-size: 20px;
-  color: #0f1a16;
+  font-size: 19px;
+  line-height: 1.2;
+  color: var(--ink-900);
+  font-variant-numeric: tabular-nums;
 }
 .ds-kpi-card small {
-  font-size: 12px;
-  color: #4b5c54;
+  font-size: 11.5px;
+  color: var(--ink-500);
+  font-variant-numeric: tabular-nums;
 }
 .ds-critical-list {
-  margin-top: 12px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(15, 26, 22, 0.08);
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
 }
 .ds-critical-list h4 {
-  margin: 0 0 8px;
-  font-size: 13px;
-  color: #991b1b;
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--clay-700);
 }
 .ds-critical-list ul {
   list-style: none;
@@ -2490,16 +2750,49 @@ input[type='checkbox'] {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
+  align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(185, 28, 28, 0.2);
-  background: #fef2f2;
-  color: #0f1a16;
+  min-height: 38px;
+  padding: 6px 10px;
+  border-radius: var(--radius-1);
+  border: 1px solid color-mix(in oklab, var(--clay-500) 28%, transparent);
+  background: color-mix(in oklab, var(--clay-500) 8%, var(--sand-50));
+  color: var(--ink-900);
   cursor: pointer;
   text-align: left;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--dur-1) var(--ease);
 }
 .ds-critical-row:hover {
-  background: #fee2e2;
+  background: color-mix(in oklab, var(--clay-500) 15%, var(--sand-50));
+}
+
+/* Mobile ergonomics (WCAG 2.2 >= 44px touch targets) & non-overlapping toast */
+@media (max-width: 1023px) {
+  .ds-notice {
+    top: auto;
+    bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+  .ds-sync-actions .ds-btn,
+  .ds-tab,
+  .ds-followup-panel > summary,
+  .ds-audit-panel > summary,
+  .ds-followup-controls .ds-btn,
+  .ds-critical-row,
+  .ds-parcel-actions .ds-btn {
+    min-height: 44px;
+  }
+}
+
+/* WCAG 2.2 prefers-reduced-motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

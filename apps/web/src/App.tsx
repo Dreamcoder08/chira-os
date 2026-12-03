@@ -237,7 +237,8 @@ export function App() {
     enabled: !!profile && !!associationId && !!isCoordinator && online,
     queryFn: async () => {
       try {
-        return await request<Member[]>('/api/v1/members', associationId);
+        const data = await request<Member[]>('/api/v1/members', associationId);
+        return Array.isArray(data) ? data : [];
       } catch {
         return [];
       }
@@ -252,7 +253,11 @@ export function App() {
     enabled: !!profile && !!associationId && !!isCoordinator && online,
     queryFn: async () => {
       try {
-        return await request<ReviewRecord[]>('/api/v1/reviews', associationId);
+        const data = await request<ReviewRecord[]>(
+          '/api/v1/reviews',
+          associationId,
+        );
+        return Array.isArray(data) ? data : [];
       } catch {
         return [];
       }
@@ -263,10 +268,11 @@ export function App() {
     enabled: !!profile && !!associationId && !!isCoordinator && online,
     queryFn: async () => {
       try {
-        return await request<AuditEvent[]>(
+        const data = await request<AuditEvent[]>(
           '/api/v1/audit?limit=25',
           associationId,
         );
+        return Array.isArray(data) ? data : [];
       } catch {
         return [];
       }
@@ -968,6 +974,30 @@ export function App() {
               <footer className="ds-footer">
                 CHIRA OS <span>Guardian · Hecho para el trabajo de campo.</span>
                 <span>Las observaciones requieren evaluación agronómica.</span>
+                {online && (
+                  <button
+                    type="button"
+                    className="ds-btn ds-btn--ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      void request(
+                        '/api/v1/sessions/revoke-others',
+                        undefined,
+                        { method: 'POST' },
+                      )
+                        .then(() =>
+                          setNotice('Otras sesiones activas cerradas.'),
+                        )
+                        .catch(() =>
+                          setNotice(
+                            'No se pudieron cerrar las otras sesiones.',
+                          ),
+                        );
+                    }}
+                  >
+                    Cerrar otras sesiones
+                  </button>
+                )}
               </footer>
             </div>
           </div>

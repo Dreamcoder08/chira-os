@@ -130,9 +130,11 @@ export function registerParcelRoutes(
         response: { 200: S.ParcelSchema },
       },
     },
-    async (request) =>
-      ctx.scoped(request, async (client, principal) => {
+    async (request) => {
+      let tenantId = '';
+      const updated = await ctx.scoped(request, async (client, principal) => {
         coordinator(principal);
+        tenantId = principal.associationId;
         const existing = (
           await client.query<Parcel>(
             `SELECT ${parcelProjection} FROM parcels WHERE id = $1`,
@@ -167,6 +169,13 @@ export function registerParcelRoutes(
           next.id,
         );
         return next;
-      }),
+      });
+      ctx.events.publish(tenantId, {
+        type: 'parcel.updated',
+        entityId: updated.id,
+        at: new Date().toISOString(),
+      });
+      return updated;
+    },
   );
 }

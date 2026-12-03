@@ -275,9 +275,11 @@ export function registerInspectionRoutes(
         response: { 200: S.ReviewRecordSchema },
       },
     },
-    async (request) =>
-      ctx.scoped(request, async (client, principal) => {
+    async (request) => {
+      let tenantId = '';
+      const result = await ctx.scoped(request, async (client, principal) => {
         coordinator(principal);
+        tenantId = principal.associationId;
         const existing = (
           await client.query<{
             inspectionId: string;
@@ -320,6 +322,13 @@ export function registerInspectionRoutes(
           request.params.id,
         );
         return updated;
-      }),
+      });
+      ctx.events.publish(tenantId, {
+        type: 'follow_up.updated',
+        entityId: request.params.id,
+        at: new Date().toISOString(),
+      });
+      return result;
+    },
   );
 }

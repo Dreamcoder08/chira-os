@@ -74,7 +74,7 @@ export function FollowUpBoard({
   return (
     <section className="ds-followup-wrap" aria-label="Seguimiento y auditoría">
       {followUps.length > 0 && (
-        <details className="ds-followup-panel" open={openCount > 0}>
+        <details className="ds-followup-panel">
           <summary>
             Seguimientos operativos{' '}
             <span className="ds-count">{openCount} abiertos</span>

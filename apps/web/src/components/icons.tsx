@@ -124,6 +124,29 @@ const paths = {
       <path d="M12 6v6l4 2" />
     </>
   ),
+  locate: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v3" />
+      <path d="M12 19v3" />
+      <path d="M2 12h3" />
+      <path d="M19 12h3" />
+    </>
+  ),
+  polygon: (
+    <>
+      <polygon points="12 3 21 9 18 20 6 20 3 9 12 3" />
+      <circle cx="12" cy="3" r="1.5" fill="currentColor" />
+      <circle cx="21" cy="9" r="1.5" fill="currentColor" />
+      <circle cx="6" cy="20" r="1.5" fill="currentColor" />
+    </>
+  ),
+  panelLeft: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <path d="M9 3v18" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;

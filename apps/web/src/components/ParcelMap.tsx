@@ -26,7 +26,7 @@ const STEP_DEGREES = 0.009; // ~1 km of latitude
 
 function framePadding() {
   if (!window.matchMedia('(min-width: 1024px)').matches) {
-    return { top: 56, bottom: 112, left: 56, right: 120 };
+    return { top: 72, bottom: 120, left: 96, right: 124 };
   }
   const dock = document.querySelector('.ds-dock');
   const dockHeight = dock?.getBoundingClientRect().height ?? 0;
@@ -646,7 +646,7 @@ export default function ParcelMap({
           title="Mi ubicación GPS"
           onClick={locateMe}
         >
-          <Icon name="map" size={16} />
+          <Icon name="locate" size={16} />
         </button>
         {activeId && onSaveBoundary && (
           <button
@@ -660,7 +660,7 @@ export default function ParcelMap({
               setVertices([]);
             }}
           >
-            <Icon name="export" size={16} />
+            <Icon name="polygon" size={16} />
           </button>
         )}
       </div>
