@@ -31,6 +31,7 @@ import { InspectionCard } from './components/InspectionCard.tsx';
 import { pendingWork } from './lib/workload.ts';
 import { ParcelForm } from './components/ParcelForm.tsx';
 import { ParcelReport } from './components/ParcelReport.tsx';
+import { ExecutiveReport } from './components/ExecutiveReport.tsx';
 import {
   finishLogout,
   logoutPending,
@@ -972,6 +973,7 @@ export function App() {
                     onOpenParcel={(parcelId) =>
                       navigate(VIEW.MAPA, { parcelId })
                     }
+                    onOpenExecutiveReport={() => navigate(VIEW.EJECUTIVO)}
                   />
                 )}
                 {isCoordinator && (
@@ -1059,6 +1061,21 @@ export function App() {
                     parcel={active}
                     inspections={local.data?.inspections ?? []}
                     onClose={() => navigate(VIEW.MAPA, { parcelId: active.id })}
+                  />
+                </section>
+              )}
+              {isCoordinator && (
+                <section
+                  id="reporte-ejecutivo"
+                  hidden={view !== VIEW.EJECUTIVO}
+                >
+                  <ExecutiveReport
+                    coordinatorName={profile.user.name}
+                    parcels={parcels}
+                    inspections={local.data?.inspections ?? []}
+                    reviews={reviewsQuery.data ?? []}
+                    radar={radarQuery.data ?? null}
+                    onClose={() => navigate(VIEW.INSPECCIONES)}
                   />
                 </section>
               )}

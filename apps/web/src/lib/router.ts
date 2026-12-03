@@ -3,6 +3,7 @@ export const VIEW = {
   MAPA: 'mapa',
   INSPECCIONES: 'inspecciones',
   REPORTE: 'reporte',
+  EJECUTIVO: 'ejecutivo',
 } as const;
 
 export type View = (typeof VIEW)[keyof typeof VIEW];
@@ -34,6 +35,9 @@ export function parseLocation(
   if (cleanPath === '/inspecciones') {
     return { view: VIEW.INSPECCIONES, parcelId: null };
   }
+  if (cleanPath === '/reporte-ejecutivo') {
+    return { view: VIEW.EJECUTIVO, parcelId: null };
+  }
   if (cleanPath === '/mapa') {
     const params = new URLSearchParams(search);
     const candidate = params.get('parcela');
@@ -60,6 +64,9 @@ export function formatLocation(route: WorkspaceRoute): string {
   }
   if (route.view === VIEW.MAPA) {
     return route.parcelId ? `/mapa?parcela=${route.parcelId}` : '/mapa';
+  }
+  if (route.view === VIEW.EJECUTIVO) {
+    return '/reporte-ejecutivo';
   }
   if (route.view === VIEW.INSPECCIONES) {
     return '/inspecciones';
