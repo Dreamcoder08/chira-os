@@ -141,6 +141,12 @@ const paths = {
       <circle cx="6" cy="20" r="1.5" fill="currentColor" />
     </>
   ),
+  panelLeft: (
+    <>
+      <rect x="3" y="3" width="18" height="18" rx="3" />
+      <path d="M9 3v18" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof paths;
