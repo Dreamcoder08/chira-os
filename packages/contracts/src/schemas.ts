@@ -136,6 +136,26 @@ export const AuditEventSchema = Type.Object(
   },
   { additionalProperties: false },
 );
+export const SpatialRadarSchema = Type.Object(
+  {
+    radiusMeters: Type.Number(),
+    clusters: Type.Array(
+      Type.Object({
+        parcelIds: Type.Array(Id),
+        minDistanceMeters: Type.Number(),
+      }),
+    ),
+    acceleratingParcels: Type.Array(
+      Type.Object({
+        parcelId: Id,
+        latestRatio: Type.Number(),
+        previousRatio: Type.Number(),
+        delta: Type.Number(),
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
 export const IdParams = Type.Object({ id: Id });
 export const PhotoParams = Type.Object({ id: Id, photoId: Id });
 export type Parcel = Static<typeof ParcelSchema>;
@@ -151,3 +171,4 @@ export type FollowUpStatus = Static<typeof FollowUpStatusSchema>;
 export type UpdateFollowUpInput = Static<typeof UpdateFollowUpSchema>;
 export type ReviewRecord = Static<typeof ReviewRecordSchema>;
 export type AuditEvent = Static<typeof AuditEventSchema>;
+export type SpatialRadar = Static<typeof SpatialRadarSchema>;

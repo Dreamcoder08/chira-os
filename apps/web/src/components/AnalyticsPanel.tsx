@@ -1,6 +1,7 @@
 import type {
   Inspection,
   Parcel,
+  SpatialRadar,
 } from '../../../../packages/contracts/src/schemas.ts';
 import { computeAssociationMetrics } from '../lib/analytics.ts';
 import { formatPercent } from '../lib/incidence.ts';
@@ -10,16 +11,25 @@ interface AnalyticsPanelProps {
   parcels: Parcel[];
   inspections: Inspection[];
   liveConnected: boolean;
+  radar?: SpatialRadar | null;
   onOpenParcel: (parcelId: string) => void;
+  onOpenExecutiveReport?: () => void;
 }
 
 export function AnalyticsPanel({
   parcels,
   inspections,
   liveConnected,
+  radar = null,
   onOpenParcel,
+  onOpenExecutiveReport,
 }: AnalyticsPanelProps) {
   const metrics = computeAssociationMetrics(parcels, inspections);
+  const accelByParcel = new Map(
+    (radar?.acceleratingParcels ?? []).map((item) => [item.parcelId, item]),
+  );
+  const parcelName = (id: string) =>
+    parcels.find((p) => p.id === id)?.name ?? 'Parcela';
 
   return (
     <section
@@ -34,11 +44,22 @@ export function AnalyticsPanel({
             agronómica).
           </p>
         </div>
-        {liveConnected && (
-          <span className="ds-chip ds-chip--online" role="status">
-            En vivo
-          </span>
-        )}
+        <div className="ds-inline-actions" style={{ margin: 0 }}>
+          {liveConnected && (
+            <span className="ds-chip ds-chip--online" role="status">
+              En vivo
+            </span>
+          )}
+          {onOpenExecutiveReport && (
+            <button
+              type="button"
+              className="ds-btn ds-btn--secondary"
+              onClick={onOpenExecutiveReport}
+            >
+              Informe ejecutivo
+            </button>
+          )}
+        </div>
       </div>
       <div className="ds-kpi-grid">
         <article className="ds-kpi-card">
@@ -72,20 +93,55 @@ export function AnalyticsPanel({
         <div className="ds-critical-list">
           <h4>Parcelas con mayor incidencia observada (≥ 5 %)</h4>
           <ul>
-            {metrics.criticalParcels.map((item) => (
-              <li key={item.parcelId}>
+            {metrics.criticalParcels.map((item) => {
+              const accel = accelByParcel.get(item.parcelId);
+              return (
+                <li key={item.parcelId}>
+                  <button
+                    type="button"
+                    className="ds-critical-row"
+                    onClick={() => onOpenParcel(item.parcelId)}
+                  >
+                    <span>
+                      <strong>{item.parcelName}</strong> · {item.producerName}
+                    </span>
+                    <span>
+                      <b>{formatPercent(item.latestRatio)}</b> (
+                      {item.plantsAffected}/{item.plantsObserved})
+                      {accel && ` · Δ +${formatPercent(accel.delta)}`} ·{' '}
+                      {formatShortDate(item.observedAt)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {radar && radar.clusters.length > 0 && (
+        <div className="ds-critical-list">
+          <h4>
+            Radar espacial PostGIS (parcelas vecinas ≤ {radar.radiusMeters} m)
+          </h4>
+          <ul>
+            {radar.clusters.map((cluster) => (
+              <li key={cluster.parcelIds.join('-')}>
                 <button
                   type="button"
                   className="ds-critical-row"
-                  onClick={() => onOpenParcel(item.parcelId)}
+                  onClick={() => {
+                    const first = cluster.parcelIds[0];
+                    if (first) onOpenParcel(first);
+                  }}
                 >
                   <span>
-                    <strong>{item.parcelName}</strong> · {item.producerName}
+                    <strong>
+                      {cluster.parcelIds.map(parcelName).join(' · ')}
+                    </strong>
                   </span>
                   <span>
-                    <b>{formatPercent(item.latestRatio)}</b> (
-                    {item.plantsAffected}/{item.plantsObserved}) ·{' '}
-                    {formatShortDate(item.observedAt)}
+                    {cluster.parcelIds.length} parcelas · mín.{' '}
+                    {cluster.minDistanceMeters} m
                   </span>
                 </button>
               </li>
