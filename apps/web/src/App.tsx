@@ -9,6 +9,7 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AuditEvent,
+  Consent,
   Inspection,
   Member,
   Parcel,
@@ -346,6 +347,21 @@ export function App() {
         return data && Array.isArray(data.clusters) ? data : null;
       } catch {
         return null;
+      }
+    },
+  });
+  const consentsQuery = useQuery({
+    queryKey: ['consents', associationId],
+    enabled: !!profile && !!associationId && online,
+    queryFn: async () => {
+      try {
+        const data = await request<Consent[]>(
+          '/api/v1/consents',
+          associationId,
+        );
+        return Array.isArray(data) ? data : [];
+      } catch {
+        return [];
       }
     },
   });
@@ -719,10 +735,37 @@ export function App() {
             parcel={active}
             index={activeIndex}
             inspections={local.data?.inspections ?? []}
+            consent={
+              (consentsQuery.data ?? []).find(
+                (entry) => entry.parcelId === active.id,
+              ) ?? null
+            }
             canEdit={!!isCoordinator && online}
+            canRecordConsent={online}
             onClose={() => navigate(VIEW.MAPA, { parcelId: null })}
             onReport={() => navigate(VIEW.REPORTE, { parcelId: active.id })}
             onEdit={() => setEditingParcel(active)}
+            onRecordConsent={() => {
+              if (!associationId) return;
+              void request<Consent>('/api/v1/consents', associationId, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({
+                  parcelId: active.id,
+                  producerName: active.producerName,
+                  consentVersion: 'ley-29733-v1',
+                }),
+              })
+                .then(() => {
+                  setNotice('Consentimiento Ley 29733 registrado.');
+                  void queryClient.invalidateQueries({
+                    queryKey: ['consents', associationId],
+                  });
+                })
+                .catch(() =>
+                  setNotice('No pudimos registrar el consentimiento.'),
+                );
+            }}
             onNewInspection={() => {
               setSelected(active);
               setActiveId(null);

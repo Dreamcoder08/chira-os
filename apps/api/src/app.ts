@@ -29,6 +29,7 @@ import { registerMemberRoutes } from './routes/members.ts';
 import { registerAuditRoutes } from './routes/audit.ts';
 import { registerEventRoutes } from './routes/events.ts';
 import { registerRadarRoutes } from './routes/radar.ts';
+import { registerConsentRoutes } from './routes/consents.ts';
 import { TenantEventBus } from './routes/events-bus.ts';
 import { parseTrustProxy } from './routes/runtime-config.ts';
 
@@ -294,6 +295,7 @@ export async function createApp(options: { logger?: boolean } = {}) {
   registerAuditRoutes(app, ctx);
   registerEventRoutes(app, ctx);
   registerRadarRoutes(app, ctx);
+  registerConsentRoutes(app, ctx);
 
   if (existsSync(resolve('apps/web/dist/index.html'))) {
     await app.register(fastifyStatic, {

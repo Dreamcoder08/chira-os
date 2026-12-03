@@ -7,6 +7,9 @@ minimumReleaseAgeExclude:
   - '@better-auth/*'
   - fastify
   - vitest
+  - cross-spawn
+overrides:
+  cross-spawn: '>=7.1.0'
 allowBuilds:
   esbuild: true
   sharp: true

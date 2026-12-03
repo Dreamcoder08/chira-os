@@ -156,6 +156,25 @@ export const SpatialRadarSchema = Type.Object(
   },
   { additionalProperties: false },
 );
+export const ConsentSchema = Type.Object(
+  {
+    id: Id,
+    parcelId: Id,
+    producerName: Type.String({ minLength: 1, maxLength: 120 }),
+    consentVersion: Type.String({ minLength: 1, maxLength: 40 }),
+    recordedBy: Type.String(),
+    acceptedAt: Type.String(),
+  },
+  { additionalProperties: false },
+);
+export const CreateConsentSchema = Type.Object(
+  {
+    parcelId: Id,
+    producerName: Type.String({ minLength: 1, maxLength: 120 }),
+    consentVersion: Type.String({ minLength: 1, maxLength: 40 }),
+  },
+  { additionalProperties: false },
+);
 export const IdParams = Type.Object({ id: Id });
 export const PhotoParams = Type.Object({ id: Id, photoId: Id });
 export type Parcel = Static<typeof ParcelSchema>;
@@ -172,3 +191,5 @@ export type UpdateFollowUpInput = Static<typeof UpdateFollowUpSchema>;
 export type ReviewRecord = Static<typeof ReviewRecordSchema>;
 export type AuditEvent = Static<typeof AuditEventSchema>;
 export type SpatialRadar = Static<typeof SpatialRadarSchema>;
+export type Consent = Static<typeof ConsentSchema>;
+export type CreateConsentInput = Static<typeof CreateConsentSchema>;

@@ -1,4 +1,5 @@
 import type {
+  Consent,
   Inspection,
   Parcel,
 } from '../../../../packages/contracts/src/schemas.ts';
@@ -11,22 +12,28 @@ interface ParcelMapCardProps {
   parcel: Parcel;
   index: number;
   inspections: Inspection[];
+  consent?: Consent | null;
   canEdit?: boolean;
+  canRecordConsent?: boolean;
   onClose: () => void;
   onReport: () => void;
   onNewInspection: () => void;
   onEdit?: () => void;
+  onRecordConsent?: () => void;
 }
 
 export function ParcelMapCard({
   parcel,
   index,
   inspections,
+  consent = null,
   canEdit = false,
+  canRecordConsent = false,
   onClose,
   onReport,
   onNewInspection,
   onEdit,
+  onRecordConsent,
 }: ParcelMapCardProps) {
   const history = parcelHistory(inspections, parcel.id);
 
@@ -54,6 +61,14 @@ export function ParcelMapCard({
           <dd>
             {parcel.location.coordinates[1].toFixed(4)},{' '}
             {parcel.location.coordinates[0].toFixed(4)}
+          </dd>
+        </div>
+        <div>
+          <dt>Ley 29733</dt>
+          <dd>
+            {consent
+              ? `Vigente · ${formatShortDate(consent.acceptedAt)}`
+              : 'Pendiente'}
           </dd>
         </div>
       </dl>
@@ -92,6 +107,15 @@ export function ParcelMapCard({
       <button className="ds-btn ds-btn--secondary" onClick={onReport}>
         Ver reporte
       </button>
+      {!consent && canRecordConsent && onRecordConsent && (
+        <button
+          type="button"
+          className="ds-btn ds-btn--secondary"
+          onClick={onRecordConsent}
+        >
+          Registrar consentimiento
+        </button>
+      )}
       {canEdit && onEdit && (
         <button className="ds-btn ds-btn--secondary" onClick={onEdit}>
           Editar parcela

@@ -3,7 +3,8 @@ export interface TenantEvent {
     | 'inspection.submitted'
     | 'inspection.reviewed'
     | 'follow_up.updated'
-    | 'parcel.updated';
+    | 'parcel.updated'
+    | 'consent.recorded';
   entityId: string;
   at: string;
 }
