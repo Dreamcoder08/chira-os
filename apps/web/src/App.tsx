@@ -45,6 +45,7 @@ import { FollowUpBoard } from './components/FollowUpBoard.tsx';
 import { AnalyticsPanel } from './components/AnalyticsPanel.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { buildCommandItems } from './lib/commands.ts';
+import { formatStorageQuota } from './lib/field-helpers.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import {
   VIEW,
@@ -75,6 +76,7 @@ export function App() {
   );
   const [liveConnected, setLiveConnected] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [storageLabel, setStorageLabel] = useState<string | null>(null);
   const [sunlight, setSunlight] = useState(() => {
     try {
       return window.localStorage.getItem('chira.sunlight') === '1';
@@ -277,6 +279,14 @@ export function App() {
         .toArray(),
     }),
   });
+
+  useEffect(() => {
+    if (!profile || !navigator.storage?.estimate) return;
+    void navigator.storage
+      .estimate()
+      .then((est) => setStorageLabel(formatStorageQuota(est.usage, est.quota)))
+      .catch(() => {});
+  }, [profile, local.data?.drafts.length, local.data?.parcels.length]);
 
   const membersQuery = useQuery({
     queryKey: ['members', associationId],
@@ -731,6 +741,7 @@ export function App() {
                 <p>
                   Prepara tus parcelas antes de salir. Los envíos pendientes se
                   reintentan al volver la señal.
+                  {storageLabel ? ` · ${storageLabel}` : ''}
                 </p>
               </div>
               <div className="ds-sync-actions">
