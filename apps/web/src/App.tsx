@@ -14,6 +14,7 @@ import type {
   Parcel,
   Polygon,
   ReviewRecord,
+  SpatialRadar,
 } from '../../../packages/contracts/src/schemas.ts';
 import {
   db,
@@ -319,6 +320,21 @@ export function App() {
         return Array.isArray(data) ? data : [];
       } catch {
         return [];
+      }
+    },
+  });
+  const radarQuery = useQuery({
+    queryKey: ['radar', associationId],
+    enabled: !!profile && !!associationId && !!isCoordinator && online,
+    queryFn: async () => {
+      try {
+        const data = await request<SpatialRadar>(
+          '/api/v1/radar?radiusMeters=500',
+          associationId,
+        );
+        return data && Array.isArray(data.clusters) ? data : null;
+      } catch {
+        return null;
       }
     },
   });
@@ -952,6 +968,7 @@ export function App() {
                     parcels={parcels}
                     inspections={local.data?.inspections ?? []}
                     liveConnected={liveConnected}
+                    radar={radarQuery.data ?? null}
                     onOpenParcel={(parcelId) =>
                       navigate(VIEW.MAPA, { parcelId })
                     }
