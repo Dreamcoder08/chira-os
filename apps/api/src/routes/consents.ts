@@ -99,16 +99,16 @@ export function registerConsentRoutes(
           [randomUUID(), principal.associationId, principal.userId, id],
         );
 
-        ctx.events.publish(principal.associationId, {
-          type: 'consent.recorded',
-          entityId: id,
-          at: new Date().toISOString(),
-        });
-
-        return inserted;
+        return { created: inserted, associationId: principal.associationId };
       });
 
-      return reply.code(201).send(created);
+      ctx.events.publish(created.associationId, {
+        type: 'consent.recorded',
+        entityId: created.created.id,
+        at: new Date().toISOString(),
+      });
+
+      return reply.code(201).send(created.created);
     },
   );
 }
