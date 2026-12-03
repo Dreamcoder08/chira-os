@@ -24,6 +24,7 @@ const PAGE_TITLES: Record<View, string> = {
   [VIEW.MAPA]: 'Mapa',
   [VIEW.INSPECCIONES]: 'Revisión',
   [VIEW.REPORTE]: 'Reporte',
+  [VIEW.EJECUTIVO]: 'Informe ejecutivo',
   [VIEW.PARCELAS]: 'Parcelas',
 };
 
