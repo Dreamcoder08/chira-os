@@ -41,6 +41,8 @@ import { ParcelMapCard } from './components/ParcelMapCard.tsx';
 import { PhotoLightbox } from './components/PhotoLightbox.tsx';
 import { FollowUpBoard } from './components/FollowUpBoard.tsx';
 import { AnalyticsPanel } from './components/AnalyticsPanel.tsx';
+import { CommandPalette } from './components/CommandPalette.tsx';
+import { buildCommandItems } from './lib/commands.ts';
 import { useDialogFocus } from './hooks/useDialogFocus.ts';
 import {
   VIEW,
@@ -70,6 +72,14 @@ export function App() {
     null,
   );
   const [liveConnected, setLiveConnected] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [sunlight, setSunlight] = useState(() => {
+    try {
+      return window.localStorage.getItem('chira.sunlight') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [view, setViewState] = useState<View>(
     initialRoute?.view ?? VIEW.PARCELAS,
   );
@@ -131,6 +141,40 @@ export function App() {
     const timer = setTimeout(() => setNotice(''), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
+
+  useEffect(() => {
+    document.documentElement.dataset.contrast = sunlight ? 'sunlight' : '';
+    try {
+      window.localStorage.setItem('chira.sunlight', sunlight ? '1' : '0');
+    } catch {
+      // Ignore storage quota errors in private browsing.
+    }
+  }, [sunlight]);
+
+  useEffect(() => {
+    if (!profile) return;
+    const onGlobalKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen((prev) => !prev);
+        return;
+      }
+      if (event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (event.key === '1') {
+          event.preventDefault();
+          navigate(VIEW.PARCELAS);
+        } else if (event.key === '2') {
+          event.preventDefault();
+          navigate(VIEW.INSPECCIONES);
+        } else if (event.key === '3') {
+          event.preventDefault();
+          navigate(VIEW.MAPA);
+        }
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, [profile, navigate]);
 
   const isCoordinator =
     profile?.memberships.find((m) => m.associationId === associationId)
@@ -498,6 +542,56 @@ export function App() {
       parcelMatches(inspection.parcelId, inspectionSearch, inspection.notes),
   );
 
+  const commandItems = buildCommandItems({
+    parcels,
+    isCoordinator: !!isCoordinator,
+    sunlight,
+    online,
+  });
+
+  function runCommand(commandId: string) {
+    setCommandOpen(false);
+    if (commandId === 'nav:parcelas') {
+      navigate(VIEW.PARCELAS);
+      return;
+    }
+    if (commandId === 'nav:inspecciones') {
+      navigate(VIEW.INSPECCIONES);
+      return;
+    }
+    if (commandId === 'nav:mapa') {
+      navigate(VIEW.MAPA);
+      return;
+    }
+    if (commandId === 'toggle:sunlight') {
+      setSunlight((prev) => !prev);
+      return;
+    }
+    if (commandId === 'action:sync') {
+      void sync();
+      return;
+    }
+    if (commandId === 'action:new-parcel') {
+      setCreateParcel(true);
+      return;
+    }
+    if (commandId.startsWith('parcel:map:')) {
+      navigate(VIEW.MAPA, { parcelId: commandId.slice('parcel:map:'.length) });
+      return;
+    }
+    if (commandId.startsWith('parcel:report:')) {
+      navigate(VIEW.REPORTE, {
+        parcelId: commandId.slice('parcel:report:'.length),
+      });
+      return;
+    }
+    if (commandId.startsWith('parcel:inspect:')) {
+      const id = commandId.slice('parcel:inspect:'.length);
+      const hit = parcels.find((p) => p.id === id);
+      if (hit) setSelected(hit);
+    }
+  }
+
   return (
     <AppShell
       profile={profile}
@@ -507,6 +601,7 @@ export function App() {
       online={online}
       busy={busy}
       notice={notice}
+      sunlight={sunlight}
       onNavigate={(nextView) => navigate(nextView)}
       onAssociationChange={(nextAssociationId) => {
         setSelected(null);
@@ -515,6 +610,8 @@ export function App() {
         setAssociationId(nextAssociationId);
       }}
       onLogout={() => void logout()}
+      onOpenCommandPalette={() => setCommandOpen(true)}
+      onToggleSunlight={() => setSunlight((prev) => !prev)}
     >
       <main className="ds-stage" data-view={view}>
         {view === VIEW.MAPA && (
@@ -1061,6 +1158,13 @@ export function App() {
           url={lightbox.url}
           alt={lightbox.alt}
           onClose={() => setLightbox(null)}
+        />
+      )}
+      {commandOpen && (
+        <CommandPalette
+          items={commandItems}
+          onSelect={runCommand}
+          onClose={() => setCommandOpen(false)}
         />
       )}
     </AppShell>

@@ -11,9 +11,12 @@ interface AppShellProps {
   online: boolean;
   busy: boolean;
   notice: string;
+  sunlight?: boolean;
   onNavigate: (view: View) => void;
   onAssociationChange: (associationId: string) => void;
   onLogout: () => void;
+  onOpenCommandPalette?: () => void;
+  onToggleSunlight?: () => void;
   children: ReactNode;
 }
 
@@ -48,9 +51,12 @@ export function AppShell({
   online,
   busy,
   notice,
+  sunlight = false,
   onNavigate,
   onAssociationChange,
   onLogout,
+  onOpenCommandPalette,
+  onToggleSunlight,
   children,
 }: AppShellProps) {
   const isDesktop = useIsDesktop();
@@ -113,6 +119,24 @@ export function AppShell({
               <Icon name="panelLeft" size={16} />
             </button>
           </div>
+
+          {onOpenCommandPalette && (
+            <button
+              type="button"
+              className="ds-rail-cmd"
+              aria-label="Abrir paleta de comandos"
+              title="Buscar o ejecutar (Ctrl+K)"
+              onClick={onOpenCommandPalette}
+            >
+              <Icon name="search" size={15} />
+              {!collapsed && (
+                <>
+                  <span>Buscar…</span>
+                  <kbd>⌘K</kbd>
+                </>
+              )}
+            </button>
+          )}
 
           {!collapsed && profile.memberships.length > 1 && (
             <label className="ds-rail-select">
@@ -183,6 +207,23 @@ export function AppShell({
           </nav>
 
           <div className="ds-rail-bottom">
+            {onToggleSunlight && (
+              <button
+                type="button"
+                className={
+                  sunlight ? 'ds-rail-sunlight is-active' : 'ds-rail-sunlight'
+                }
+                aria-pressed={sunlight}
+                aria-label="Modo Sol Directo"
+                title="Alto contraste para sol directo"
+                onClick={onToggleSunlight}
+              >
+                <Icon name="sun" size={14} />
+                {!collapsed && (
+                  <span>{sunlight ? 'Sol directo: ON' : 'Modo sol'}</span>
+                )}
+              </button>
+            )}
             <div className="ds-rail-status">
               <span
                 className={`ds-rail-chip ${online ? 'is-online' : 'is-offline'}`}
