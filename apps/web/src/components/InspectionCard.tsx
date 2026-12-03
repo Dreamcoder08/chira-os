@@ -158,15 +158,16 @@ export function InspectionCard({
         <div className="photos">
           {inspection.photoIds.map((id, index) => {
             const url = `/api/v1/photos/${id}?associationId=${associationId}`;
-            const alt = `Evidencia ${index + 1} de ${parcelName}`;
+            const alt = 'Evidencia de inspección';
+            const caption = `Evidencia ${index + 1} de ${parcelName}`;
             if (onOpenPhoto) {
               return (
                 <button
                   key={id}
                   type="button"
                   className="ds-photo-thumb"
-                  aria-label={`Ampliar ${alt}`}
-                  onClick={() => onOpenPhoto(url, alt)}
+                  aria-label={`Ampliar ${caption}`}
+                  onClick={() => onOpenPhoto(url, caption)}
                 >
                   <img src={url} alt={alt} loading="lazy" />
                 </button>
