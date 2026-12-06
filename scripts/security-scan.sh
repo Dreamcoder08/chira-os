@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-scanner='aquasec/trivy@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c'
+scanner='aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
 task_root="$(pwd -P)"
 mkdir -p .local/security
 mounts=(--mount "type=bind,src=$task_root,dst=/repo,readonly" --volume chira-trivy-cache:/root/.cache/trivy)
