@@ -51,5 +51,36 @@ export default defineConfig({
       '/health': 'http://127.0.0.1:3001',
     },
   },
-  build: { sourcemap: false, chunkSizeWarningLimit: 900 },
+  build: {
+    sourcemap: false,
+    chunkSizeWarningLimit: 1100,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'vendor-maplibre',
+              test: /node_modules[\\/]maplibre-gl[\\/]/,
+              priority: 30,
+            },
+            {
+              name: 'vendor-react',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'vendor-query',
+              test: /node_modules[\\/]@tanstack[\\/]/,
+              priority: 15,
+            },
+            {
+              name: 'vendor-offline',
+              test: /node_modules[\\/]dexie[\\/]/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
 });

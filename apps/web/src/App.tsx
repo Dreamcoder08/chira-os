@@ -31,8 +31,6 @@ import { InspectionForm } from './components/InspectionForm.tsx';
 import { InspectionCard } from './components/InspectionCard.tsx';
 import { pendingWork } from './lib/workload.ts';
 import { ParcelForm } from './components/ParcelForm.tsx';
-import { ParcelReport } from './components/ParcelReport.tsx';
-import { ExecutiveReport } from './components/ExecutiveReport.tsx';
 import {
   finishLogout,
   logoutPending,
@@ -42,8 +40,6 @@ import { WorkspaceFilters } from './components/WorkspaceFilters.tsx';
 import { AppShell } from './components/AppShell.tsx';
 import { ParcelMapCard } from './components/ParcelMapCard.tsx';
 import { PhotoLightbox } from './components/PhotoLightbox.tsx';
-import { FollowUpBoard } from './components/FollowUpBoard.tsx';
-import { AnalyticsPanel } from './components/AnalyticsPanel.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { buildCommandItems } from './lib/commands.ts';
 import { formatStorageQuota } from './lib/field-helpers.ts';
@@ -56,6 +52,26 @@ import {
 } from './lib/router.ts';
 
 const ParcelMap = lazy(() => import('./components/ParcelMap.tsx'));
+const ParcelReport = lazy(() =>
+  import('./components/ParcelReport.tsx').then((m) => ({
+    default: m.ParcelReport,
+  })),
+);
+const ExecutiveReport = lazy(() =>
+  import('./components/ExecutiveReport.tsx').then((m) => ({
+    default: m.ExecutiveReport,
+  })),
+);
+const FollowUpBoard = lazy(() =>
+  import('./components/FollowUpBoard.tsx').then((m) => ({
+    default: m.FollowUpBoard,
+  })),
+);
+const AnalyticsPanel = lazy(() =>
+  import('./components/AnalyticsPanel.tsx').then((m) => ({
+    default: m.AnalyticsPanel,
+  })),
+);
 
 export function App() {
   const initialRoute = parseLocation(
@@ -1018,37 +1034,41 @@ export function App() {
                     {inspections.filter((i) => i.status === 'reviewed').length}
                   </span>
                 </div>
-                {isCoordinator && (
-                  <AnalyticsPanel
-                    parcels={parcels}
-                    inspections={local.data?.inspections ?? []}
-                    liveConnected={liveConnected}
-                    radar={radarQuery.data ?? null}
-                    onOpenParcel={(parcelId) =>
-                      navigate(VIEW.MAPA, { parcelId })
+                {isCoordinator && view === VIEW.INSPECCIONES && (
+                  <Suspense
+                    fallback={
+                      <div className="ds-empty">Cargando analítica…</div>
                     }
-                    onOpenExecutiveReport={() => navigate(VIEW.EJECUTIVO)}
-                  />
-                )}
-                {isCoordinator && (
-                  <FollowUpBoard
-                    associationId={associationId}
-                    reviews={reviewsQuery.data ?? []}
-                    auditEvents={auditQuery.data ?? []}
-                    parcelNameForInspection={(inspectionId) => {
-                      const hit = (local.data?.inspections ?? []).find(
-                        (item) => item.id === inspectionId,
-                      );
-                      return hit
-                        ? name(hit.parcelId)
-                        : 'Parcela de la asociación';
-                    }}
-                    online={online}
-                    onUpdated={() => {
-                      void reviewsQuery.refetch();
-                      void auditQuery.refetch();
-                    }}
-                  />
+                  >
+                    <AnalyticsPanel
+                      parcels={parcels}
+                      inspections={local.data?.inspections ?? []}
+                      liveConnected={liveConnected}
+                      radar={radarQuery.data ?? null}
+                      onOpenParcel={(parcelId) =>
+                        navigate(VIEW.MAPA, { parcelId })
+                      }
+                      onOpenExecutiveReport={() => navigate(VIEW.EJECUTIVO)}
+                    />
+                    <FollowUpBoard
+                      associationId={associationId}
+                      reviews={reviewsQuery.data ?? []}
+                      auditEvents={auditQuery.data ?? []}
+                      parcelNameForInspection={(inspectionId) => {
+                        const hit = (local.data?.inspections ?? []).find(
+                          (item) => item.id === inspectionId,
+                        );
+                        return hit
+                          ? name(hit.parcelId)
+                          : 'Parcela de la asociación';
+                      }}
+                      online={online}
+                      onUpdated={() => {
+                        void reviewsQuery.refetch();
+                        void auditQuery.refetch();
+                      }}
+                    />
+                  </Suspense>
                 )}
                 <WorkspaceFilters
                   subject="inspecciones"
@@ -1111,11 +1131,21 @@ export function App() {
               </section>
               {active && (
                 <section id="reporte" hidden={view !== VIEW.REPORTE}>
-                  <ParcelReport
-                    parcel={active}
-                    inspections={local.data?.inspections ?? []}
-                    onClose={() => navigate(VIEW.MAPA, { parcelId: active.id })}
-                  />
+                  {view === VIEW.REPORTE && (
+                    <Suspense
+                      fallback={
+                        <div className="ds-empty">Cargando reporte…</div>
+                      }
+                    >
+                      <ParcelReport
+                        parcel={active}
+                        inspections={local.data?.inspections ?? []}
+                        onClose={() =>
+                          navigate(VIEW.MAPA, { parcelId: active.id })
+                        }
+                      />
+                    </Suspense>
+                  )}
                 </section>
               )}
               {isCoordinator && (
@@ -1123,14 +1153,24 @@ export function App() {
                   id="reporte-ejecutivo"
                   hidden={view !== VIEW.EJECUTIVO}
                 >
-                  <ExecutiveReport
-                    coordinatorName={profile.user.name}
-                    parcels={parcels}
-                    inspections={local.data?.inspections ?? []}
-                    reviews={reviewsQuery.data ?? []}
-                    radar={radarQuery.data ?? null}
-                    onClose={() => navigate(VIEW.INSPECCIONES)}
-                  />
+                  {view === VIEW.EJECUTIVO && (
+                    <Suspense
+                      fallback={
+                        <div className="ds-empty">
+                          Cargando reporte ejecutivo…
+                        </div>
+                      }
+                    >
+                      <ExecutiveReport
+                        coordinatorName={profile.user.name}
+                        parcels={parcels}
+                        inspections={local.data?.inspections ?? []}
+                        reviews={reviewsQuery.data ?? []}
+                        radar={radarQuery.data ?? null}
+                        onClose={() => navigate(VIEW.INSPECCIONES)}
+                      />
+                    </Suspense>
+                  )}
                 </section>
               )}
               {isCoordinator && (
