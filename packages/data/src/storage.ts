@@ -77,13 +77,58 @@ export class S3PhotoStorage implements PhotoStorage {
     return response.Body.transformToByteArray();
   }
 }
+export interface S3StorageConfig {
+  bucket: string;
+  region: string;
+  endpoint?: string;
+  forcePathStyle: boolean;
+}
+
+export function parseS3StorageConfig(
+  env: Record<string, string | undefined>,
+): S3StorageConfig {
+  const bucket = env.S3_BUCKET?.trim();
+  const region = env.AWS_REGION?.trim();
+  if (!bucket || !region) {
+    throw new Error('S3_BUCKET and AWS_REGION required');
+  }
+  const rawEndpoint = env.S3_ENDPOINT?.trim();
+  let endpoint: string | undefined;
+  if (rawEndpoint) {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawEndpoint);
+    } catch {
+      throw new Error('Invalid S3_ENDPOINT URL');
+    }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new Error('S3_ENDPOINT must use http or https');
+    }
+    if (env.NODE_ENV === 'production' && parsed.protocol !== 'https:') {
+      throw new Error('S3_ENDPOINT must use HTTPS in production');
+    }
+    endpoint = parsed.origin + parsed.pathname.replace(/\/+$/, '');
+  }
+  const forcePathStyle =
+    env.S3_FORCE_PATH_STYLE?.trim().toLowerCase() === 'true';
+  return {
+    bucket,
+    region,
+    ...(endpoint ? { endpoint } : {}),
+    forcePathStyle,
+  };
+}
+
 export function makeStorage(): PhotoStorage {
   if (process.env.STORAGE_DRIVER === 's3') {
-    if (!process.env.S3_BUCKET || !process.env.AWS_REGION)
-      throw new Error('S3_BUCKET and AWS_REGION required');
+    const config = parseS3StorageConfig(process.env);
     return new S3PhotoStorage(
-      new S3Client({ region: process.env.AWS_REGION }),
-      process.env.S3_BUCKET,
+      new S3Client({
+        region: config.region,
+        ...(config.endpoint ? { endpoint: config.endpoint } : {}),
+        forcePathStyle: config.forcePathStyle,
+      }),
+      config.bucket,
     );
   }
   if (
