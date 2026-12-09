@@ -45,7 +45,11 @@ async function openWorkspace(
       return route.fulfill({ json: workspaceParcels });
     if (path === '/api/v1/inspections')
       return route.fulfill({ json: inspections });
-    if (path.endsWith('/reviews')) {
+    if (path === '/api/v1/reviews' && route.request().method() === 'GET')
+      return route.fulfill({ json: [] });
+    if (path === '/api/v1/audit' || path === '/api/v1/members')
+      return route.fulfill({ json: [] });
+    if (route.request().method() === 'POST' && path.endsWith('/reviews')) {
       inspections[0]!.status = 'reviewed';
       return route.fulfill({ json: {} });
     }

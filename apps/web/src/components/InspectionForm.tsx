@@ -3,6 +3,20 @@ import type { Parcel } from '../../../../packages/contracts/src/schemas.ts';
 import { db, type Draft } from '../lib/offline.ts';
 import { PhotoError, acceptsPhoto, preparePhoto } from '../lib/photo.ts';
 import { formatPercent } from '../lib/incidence.ts';
+import { formatProximityLabel, haversineMeters } from '../lib/field-helpers.ts';
+
+interface SpeechRecognitionLike {
+  lang: string;
+  interimResults: boolean;
+  onresult:
+    | ((event: {
+        results: ArrayLike<ArrayLike<{ transcript: string }>>;
+      }) => void)
+    | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+}
 
 /**
  * Reads the sampling cells. Both empty means the visit is recorded without a
@@ -57,12 +71,69 @@ export function InspectionForm({
   onSaved: () => void;
   onCancel: () => void;
 }) {
+  const [notes, setNotes] = useState('');
+  const [dictating, setDictating] = useState(false);
+  const [gpsStatus, setGpsStatus] = useState('');
   const [photos, setPhotos] = useState<{ id: string; blob: Blob }[]>([]);
   const [observed, setObserved] = useState('');
   const [affected, setAffected] = useState('');
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const SpeechCtor =
+    typeof window !== 'undefined'
+      ? ((
+          window as unknown as {
+            SpeechRecognition?: new () => SpeechRecognitionLike;
+            webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+          }
+        ).SpeechRecognition ??
+        (
+          window as unknown as {
+            webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+          }
+        ).webkitSpeechRecognition)
+      : undefined;
+
+  function startDictation() {
+    if (!SpeechCtor || dictating) return;
+    const recognition = new SpeechCtor();
+    recognition.lang = 'es-PE';
+    recognition.interimResults = false;
+    setDictating(true);
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript?.trim() ?? '';
+      if (transcript) {
+        setNotes((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    };
+    recognition.onerror = () => setDictating(false);
+    recognition.onend = () => setDictating(false);
+    recognition.start();
+  }
+
+  function captureVisitGps() {
+    if (!('geolocation' in navigator)) {
+      setGpsStatus('GPS no disponible en este dispositivo.');
+      return;
+    }
+    setGpsStatus('Calculando proximidad GPS…');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const dist = haversineMeters(
+          [position.coords.longitude, position.coords.latitude],
+          parcel.location.coordinates as [number, number],
+        );
+        const label = formatProximityLabel(dist);
+        setGpsStatus(
+          `${label ?? 'Ubicación fijada'} (±${Math.round(position.coords.accuracy)} m).`,
+        );
+      },
+      () => setGpsStatus('No se pudo leer el GPS.'),
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  }
 
   const measurement = readSampling(observed, affected);
   const preview =
@@ -163,9 +234,35 @@ export function InspectionForm({
             minLength={1}
             maxLength={5000}
             rows={5}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
             placeholder="Estado de las plantas, cambios observados y contexto de la visita…"
           />
         </label>
+        <div className="ds-inline-actions">
+          {SpeechCtor && (
+            <button
+              type="button"
+              className="ds-btn ds-btn--secondary"
+              disabled={dictating}
+              onClick={startDictation}
+            >
+              {dictating ? 'Escuchando…' : 'Dictar nota (voz)'}
+            </button>
+          )}
+          <button
+            type="button"
+            className="ds-btn ds-btn--secondary"
+            onClick={captureVisitGps}
+          >
+            Verificar proximidad GPS
+          </button>
+          {gpsStatus && (
+            <span className="small" role="status">
+              {gpsStatus}
+            </span>
+          )}
+        </div>
         <label className="check">
           <input name="biosecurity" type="checkbox" required />
           Completé el protocolo de bioseguridad

@@ -2,48 +2,35 @@ import { useEffect, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import type { Parcel } from '../../../../packages/contracts/src/schemas.ts';
+import type {
+  Inspection,
+  Parcel,
+  Polygon,
+} from '../../../../packages/contracts/src/schemas.ts';
+import {
+  INCIDENCE_BAND,
+  INCIDENCE_COLOR,
+  INCIDENCE_LABEL,
+  buildClosedPolygon,
+  estimatePolygonHectares,
+  parcelMapData,
+} from '../lib/map-layers.ts';
 import { Icon } from './icons.tsx';
 
-/*
- * MapLibre resolves its worker relative to the module URL it was built for,
- * and Vite never copies that file into the bundle: the map rendered an empty
- * canvas with "Worker failed to load". Pointing at the worker as an asset makes
- * the bundler emit it, and the service worker precaches it like the rest.
- */
 maplibregl.setWorkerUrl(workerUrl);
-
-/*
- * Local cartography: no tiles, no glyph server, no network.
- *
- * The pilot runs on a LAN without internet, so an orthophoto is not an option.
- * Instead the map draws what the association already owns — its parcels — over
- * a paper canvas and a client-generated kilometre grid. Labels are DOM markers
- * because a symbol layer would need a glyph server we do not have.
- */
 
 const PAPER = '#efebdf';
 const INK = '#0f1a16';
-const AGAVE = '#1f5c43';
 const LIME = '#b7f171';
-const PARCEL_FILL = '#dce7c9';
-
 const STEP_DEGREES = 0.009; // ~1 km of latitude
 
-/*
- * Keep the parcels inside the space the dock and the parcel card leave free:
- * fitting the whole stage would hide the only thing worth looking at.
- */
 function framePadding() {
   if (!window.matchMedia('(min-width: 1024px)').matches) {
-    // Leave room for touch controls, parcel labels and the local-map notice.
-    return { top: 56, bottom: 112, left: 56, right: 120 };
+    return { top: 72, bottom: 120, left: 96, right: 124 };
   }
   const dock = document.querySelector('.ds-dock');
   const dockHeight = dock?.getBoundingClientRect().height ?? 0;
   return {
-    // The console heading is shorter than it was, so the map keeps more of the
-    // vertical band; the right padding still clears the floating parcel card.
     top: 104,
     bottom: Math.round(dockHeight) + 56,
     left: 132,
@@ -51,34 +38,15 @@ function framePadding() {
   };
 }
 
-type PointGeometry = { type: 'Point'; coordinates: [number, number] };
 type LineGeometry = { type: 'LineString'; coordinates: [number, number][] };
-type Collection<G, P> = {
+type Lines = {
   type: 'FeatureCollection';
-  features: { type: 'Feature'; geometry: G; properties: P }[];
+  features: {
+    type: 'Feature';
+    geometry: LineGeometry;
+    properties: { major: boolean };
+  }[];
 };
-type Point = Collection<PointGeometry, { id: string; name: string }>;
-type LineProps = { major: boolean };
-type Lines = Collection<LineGeometry, LineProps>;
-
-function points(parcels: Parcel[]): Point {
-  return {
-    type: 'FeatureCollection',
-    features: parcels.map((parcel) => ({
-      type: 'Feature',
-      geometry: {
-        type: 'Point',
-        coordinates: parcel.location.coordinates as [number, number],
-      },
-      properties: { id: parcel.id, name: parcel.name },
-    })),
-  };
-}
-
-function selectedPoint(parcel?: Parcel): Point {
-  if (!parcel) return { type: 'FeatureCollection', features: [] };
-  return points([parcel]);
-}
 
 function grid(parcels: Parcel[]): Lines {
   const lngs = parcels.map(
@@ -93,18 +61,12 @@ function grid(parcels: Parcel[]): Lines {
     : -80.65;
   const stepLat = STEP_DEGREES;
   const stepLng = STEP_DEGREES / Math.cos((centreLat * Math.PI) / 180);
-  // The grid has to cover the viewport at every zoom the frame allows,
-  // otherwise its edge shows up as a rectangle of "no map" over the canvas.
   const span = 48;
   const minLat = (lats.length ? Math.min(...lats) : centreLat) - stepLat * span;
   const maxLat = (lats.length ? Math.max(...lats) : centreLat) + stepLat * span;
   const minLng = (lngs.length ? Math.min(...lngs) : centreLng) - stepLng * span;
   const maxLng = (lngs.length ? Math.max(...lngs) : centreLng) + stepLng * span;
-  const features: {
-    type: 'Feature';
-    geometry: LineGeometry;
-    properties: LineProps;
-  }[] = [];
+  const features: Lines['features'] = [];
   let index = 0;
   for (
     let lat = Math.ceil(minLat / stepLat) * stepLat;
@@ -120,7 +82,6 @@ function grid(parcels: Parcel[]): Lines {
           [maxLng, lat],
         ],
       },
-      // Every fifth line carries more weight: a flat grid reads as graph paper.
       properties: { major: index++ % 5 === 0 },
     });
   }
@@ -144,18 +105,81 @@ function grid(parcels: Parcel[]): Lines {
   return { type: 'FeatureCollection', features };
 }
 
+function selectedFeature(parcel?: Parcel) {
+  return {
+    type: 'FeatureCollection' as const,
+    features: parcel
+      ? [
+          {
+            type: 'Feature' as const,
+            geometry: {
+              type: 'Point' as const,
+              coordinates: parcel.location.coordinates as [number, number],
+            },
+            properties: { id: parcel.id },
+          },
+        ]
+      : [],
+  };
+}
+
+function draftFeature(vertices: [number, number][]) {
+  const polygon = buildClosedPolygon(vertices);
+  const features: {
+    type: 'Feature';
+    geometry: Polygon | { type: 'Point'; coordinates: [number, number] };
+    properties: Record<string, never>;
+  }[] = vertices.map((coord) => ({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates: coord },
+    properties: {},
+  }));
+  if (polygon) {
+    features.unshift({
+      type: 'Feature',
+      geometry: polygon,
+      properties: {},
+    });
+  }
+  return { type: 'FeatureCollection' as const, features };
+}
+
+interface ParcelMapProps {
+  parcels: Parcel[];
+  inspections?: Inspection[];
+  activeId?: string;
+  onSelectParcel?: (parcelId: string) => void;
+  onSaveBoundary?: (
+    parcelId: string,
+    boundary: Polygon,
+    estimatedHectares: number,
+  ) => Promise<void>;
+}
+
 export default function ParcelMap({
   parcels,
+  inspections = [],
   activeId,
-}: {
-  parcels: Parcel[];
-  activeId?: string;
-}) {
+  onSelectParcel,
+  onSaveBoundary,
+}: ParcelMapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const [readyParcels, setReadyParcels] = useState<Parcel[] | null>(null);
+  const [gpsPoint, setGpsPoint] = useState<[number, number] | null>(null);
+  const [gpsMessage, setGpsMessage] = useState('');
+  const [drawing, setDrawing] = useState(false);
+  const [vertices, setVertices] = useState<[number, number][]>([]);
+  const [savingBoundary, setSavingBoundary] = useState(false);
+
+  const drawingRef = useRef(drawing);
+  drawingRef.current = drawing;
+  const selectRef = useRef(onSelectParcel);
+  selectRef.current = onSelectParcel;
   const active = useRef<Parcel | undefined>(undefined);
   active.current = parcels.find((parcel) => parcel.id === activeId);
+
+  const mapData = parcelMapData(parcels, inspections);
 
   useEffect(() => {
     if (!container.current) return;
@@ -165,8 +189,17 @@ export default function ParcelMap({
         version: 8,
         sources: {
           grid: { type: 'geojson', data: grid(parcels) },
-          parcels: { type: 'geojson', data: points(parcels) },
-          selected: { type: 'geojson', data: selectedPoint(active.current) },
+          polygons: { type: 'geojson', data: mapData.polygons },
+          parcels: { type: 'geojson', data: mapData.points },
+          selected: { type: 'geojson', data: selectedFeature(active.current) },
+          gps: {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+          },
+          draft: {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: [] },
+          },
         },
         layers: [
           {
@@ -197,8 +230,24 @@ export default function ParcelMap({
             },
           },
           {
-            // A hectare figure in pixels would vanish at this zoom, so the
-            // footprint is drawn as a visual field, not as a measurement.
+            id: 'parcel-polygons-fill',
+            type: 'fill',
+            source: 'polygons',
+            paint: {
+              'fill-color': ['get', 'color'],
+              'fill-opacity': 0.24,
+            },
+          },
+          {
+            id: 'parcel-polygons-outline',
+            type: 'line',
+            source: 'polygons',
+            paint: {
+              'line-color': ['get', 'color'],
+              'line-width': 2,
+            },
+          },
+          {
             id: 'parcel-field',
             type: 'circle',
             source: 'parcels',
@@ -208,27 +257,17 @@ export default function ParcelMap({
                 ['linear'],
                 ['zoom'],
                 10,
-                16,
+                14,
                 13,
-                40,
+                34,
                 16,
-                96,
+                72,
               ],
-              'circle-color': AGAVE,
-              'circle-opacity': 0.1,
-              'circle-stroke-color': AGAVE,
-              'circle-stroke-opacity': 0.3,
+              'circle-color': ['get', 'color'],
+              'circle-opacity': 0.12,
+              'circle-stroke-color': ['get', 'color'],
+              'circle-stroke-opacity': 0.35,
               'circle-stroke-width': 1,
-            },
-          },
-          {
-            id: 'parcel-halo',
-            type: 'circle',
-            source: 'parcels',
-            paint: {
-              'circle-radius': 20,
-              'circle-color': AGAVE,
-              'circle-opacity': 0.1,
             },
           },
           {
@@ -236,9 +275,9 @@ export default function ParcelMap({
             type: 'circle',
             source: 'parcels',
             paint: {
-              'circle-radius': 6,
-              'circle-color': PARCEL_FILL,
-              'circle-stroke-color': AGAVE,
+              'circle-radius': 7,
+              'circle-color': ['get', 'color'],
+              'circle-stroke-color': '#ffffff',
               'circle-stroke-width': 2,
             },
           },
@@ -247,10 +286,10 @@ export default function ParcelMap({
             type: 'circle',
             source: 'selected',
             paint: {
-              'circle-radius': 12,
+              'circle-radius': 13,
               'circle-color': 'transparent',
               'circle-stroke-color': INK,
-              'circle-stroke-width': 2,
+              'circle-stroke-width': 2.5,
             },
           },
           {
@@ -259,6 +298,57 @@ export default function ParcelMap({
             source: 'selected',
             paint: { 'circle-radius': 6, 'circle-color': LIME },
           },
+          {
+            id: 'draft-fill',
+            type: 'fill',
+            source: 'draft',
+            filter: ['==', '$type', 'Polygon'],
+            paint: { 'fill-color': '#1f5c43', 'fill-opacity': 0.25 },
+          },
+          {
+            id: 'draft-line',
+            type: 'line',
+            source: 'draft',
+            filter: ['==', '$type', 'Polygon'],
+            paint: {
+              'line-color': '#1f5c43',
+              'line-width': 2,
+              'line-dasharray': [2, 2],
+            },
+          },
+          {
+            id: 'draft-vertex',
+            type: 'circle',
+            source: 'draft',
+            filter: ['==', '$type', 'Point'],
+            paint: {
+              'circle-radius': 5,
+              'circle-color': LIME,
+              'circle-stroke-color': INK,
+              'circle-stroke-width': 2,
+            },
+          },
+          {
+            id: 'gps-halo',
+            type: 'circle',
+            source: 'gps',
+            paint: {
+              'circle-radius': 18,
+              'circle-color': '#2563eb',
+              'circle-opacity': 0.18,
+            },
+          },
+          {
+            id: 'gps-dot',
+            type: 'circle',
+            source: 'gps',
+            paint: {
+              'circle-radius': 6,
+              'circle-color': '#2563eb',
+              'circle-stroke-color': '#ffffff',
+              'circle-stroke-width': 2,
+            },
+          },
         ],
       },
       center: (parcels[0]?.location.coordinates as [number, number]) ?? [
@@ -266,24 +356,45 @@ export default function ParcelMap({
       ],
       zoom: 12,
       minZoom: 9,
-      maxZoom: 17,
+      maxZoom: 18,
       attributionControl: false,
     });
     map.current = instance;
     instance.on('load', () => frame());
     instance.once('idle', () => setReadyParcels(parcels));
 
+    instance.on('click', (event) => {
+      if (drawingRef.current) {
+        setVertices((prev) => [
+          ...prev,
+          [
+            Number(event.lngLat.lng.toFixed(6)),
+            Number(event.lngLat.lat.toFixed(6)),
+          ],
+        ]);
+        return;
+      }
+      const hit = instance.queryRenderedFeatures(event.point, {
+        layers: ['parcel-dot', 'parcel-polygons-fill'],
+      })[0];
+      const hitId = hit?.properties?.id;
+      if (typeof hitId === 'string') {
+        selectRef.current?.(hitId);
+      }
+    });
+
     for (const parcel of parcels) {
       const label = document.createElement('span');
       label.className = 'ds-map-label';
       label.textContent = parcel.name;
+      label.onclick = () => {
+        if (!drawingRef.current) selectRef.current?.(parcel.id);
+      };
       new maplibregl.Marker({ element: label, offset: [0, -18] })
         .setLngLat(parcel.location.coordinates as [number, number])
         .addTo(instance);
     }
 
-    // The container is hidden on a phone until the map view is opened and the
-    // dock changes height; MapLibre needs an explicit resize in both cases.
     const observer = new ResizeObserver(() => instance.resize());
     observer.observe(container.current);
 
@@ -292,21 +403,48 @@ export default function ParcelMap({
       map.current = null;
       instance.remove();
     };
+    // Map instance rebuilds when parcel set changes; inspection incidence updates
+    // flow through setData below without recreating WebGL context.
   }, [parcels]);
 
   useEffect(() => {
-    const source = map.current?.getSource('selected');
-    if (source && 'setData' in source) {
-      (source as maplibregl.GeoJSONSource).setData(
-        selectedPoint(active.current),
-      );
-    }
+    const polySource = map.current?.getSource('polygons') as
+      maplibregl.GeoJSONSource | undefined;
+    const pointSource = map.current?.getSource('parcels') as
+      maplibregl.GeoJSONSource | undefined;
+    polySource?.setData(mapData.polygons);
+    pointSource?.setData(mapData.points);
+  }, [mapData.points, mapData.polygons]);
+
+  useEffect(() => {
+    const source = map.current?.getSource('selected') as
+      maplibregl.GeoJSONSource | undefined;
+    source?.setData(selectedFeature(active.current));
   }, [activeId, parcels]);
 
-  /*
-   * A scale bar is the cheapest honest signal that this is a map and not a
-   * decorated canvas: the number comes from the projection, not from taste.
-   */
+  useEffect(() => {
+    const source = map.current?.getSource('draft') as
+      maplibregl.GeoJSONSource | undefined;
+    source?.setData(draftFeature(vertices));
+  }, [vertices]);
+
+  useEffect(() => {
+    const source = map.current?.getSource('gps') as
+      maplibregl.GeoJSONSource | undefined;
+    source?.setData({
+      type: 'FeatureCollection',
+      features: gpsPoint
+        ? [
+            {
+              type: 'Feature',
+              geometry: { type: 'Point', coordinates: gpsPoint },
+              properties: {},
+            },
+          ]
+        : [],
+    });
+  }, [gpsPoint]);
+
   const [scale, setScale] = useState<{ label: string; width: number }>({
     label: '1 km',
     width: 60,
@@ -351,8 +489,6 @@ export default function ParcelMap({
       Math.max(...lats) - Math.min(...lats),
     );
     if (spread < 1e-6) {
-      // One parcel has no bounding box to fit: centre it in the free area
-      // instead of letting it land under the dock.
       instance.easeTo({
         center: [Math.min(...lngs), Math.min(...lats)],
         zoom: 13.4,
@@ -370,6 +506,48 @@ export default function ParcelMap({
     );
   }
 
+  function locateMe() {
+    if (!('geolocation' in navigator)) {
+      setGpsMessage('GPS no disponible en este dispositivo.');
+      return;
+    }
+    setGpsMessage('Buscando GPS…');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const coords: [number, number] = [
+          position.coords.longitude,
+          position.coords.latitude,
+        ];
+        setGpsPoint(coords);
+        setGpsMessage(`GPS ±${Math.round(position.coords.accuracy)} m`);
+        map.current?.easeTo({ center: coords, zoom: 15, duration: 500 });
+      },
+      () => setGpsMessage('No se pudo obtener la ubicación.'),
+      { enableHighAccuracy: true, timeout: 10_000 },
+    );
+  }
+
+  const draftPolygon = buildClosedPolygon(vertices);
+  const draftHectares = draftPolygon
+    ? estimatePolygonHectares(draftPolygon)
+    : 0;
+
+  async function savePolygon() {
+    if (!activeId || !draftPolygon || !onSaveBoundary) return;
+    setSavingBoundary(true);
+    try {
+      await onSaveBoundary(
+        activeId,
+        draftPolygon,
+        Number(draftHectares.toFixed(3)),
+      );
+      setDrawing(false);
+      setVertices([]);
+    } finally {
+      setSavingBoundary(false);
+    }
+  }
+
   return (
     <div className="ds-map-frame">
       <div
@@ -378,6 +556,60 @@ export default function ParcelMap({
         aria-label="Mapa de ubicación de parcelas"
         aria-busy={readyParcels !== parcels}
       />
+      <div
+        className="ds-map-legend"
+        aria-label="Leyenda de incidencia observada"
+      >
+        {(
+          [
+            INCIDENCE_BAND.UNMEASURED,
+            INCIDENCE_BAND.LOW,
+            INCIDENCE_BAND.MODERATE,
+            INCIDENCE_BAND.HIGH,
+          ] as const
+        ).map((band) => (
+          <span key={band} className="ds-map-legend-item">
+            <i style={{ background: INCIDENCE_COLOR[band] }} />
+            {INCIDENCE_LABEL[band]}
+          </span>
+        ))}
+        {gpsMessage && <span className="ds-map-gps-status">{gpsMessage}</span>}
+      </div>
+      {drawing && activeId && (
+        <div className="ds-map-draw-bar" role="status">
+          <span>
+            Trazando perímetro ({vertices.length} vértices
+            {draftPolygon ? ` · ~${draftHectares.toFixed(2)} ha` : ''})
+          </span>
+          <button
+            type="button"
+            className="ds-btn ds-btn--ghost"
+            onClick={() => setVertices((prev) => prev.slice(0, -1))}
+            disabled={vertices.length === 0 || savingBoundary}
+          >
+            Deshacer
+          </button>
+          <button
+            type="button"
+            className="ds-btn ds-btn--ghost"
+            onClick={() => {
+              setDrawing(false);
+              setVertices([]);
+            }}
+            disabled={savingBoundary}
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="ds-btn ds-btn--primary"
+            onClick={() => void savePolygon()}
+            disabled={!draftPolygon || savingBoundary}
+          >
+            {savingBoundary ? 'Guardando…' : 'Guardar perímetro'}
+          </button>
+        </div>
+      )}
       <div className="ds-map-scale" aria-hidden>
         <span className="ds-map-scale-bar" style={{ width: scale.width }} />
         <span>{scale.label}</span>
@@ -407,6 +639,30 @@ export default function ParcelMap({
         >
           <Icon name="parcels" size={16} />
         </button>
+        <button
+          type="button"
+          className="ds-map-control"
+          aria-label="Mi ubicación GPS"
+          title="Mi ubicación GPS"
+          onClick={locateMe}
+        >
+          <Icon name="locate" size={16} />
+        </button>
+        {activeId && onSaveBoundary && (
+          <button
+            type="button"
+            className="ds-map-control"
+            aria-label="Trazar perímetro de la parcela"
+            title="Trazar perímetro"
+            aria-pressed={drawing}
+            onClick={() => {
+              setDrawing((prev) => !prev);
+              setVertices([]);
+            }}
+          >
+            <Icon name="polygon" size={16} />
+          </button>
+        )}
       </div>
     </div>
   );

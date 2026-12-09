@@ -64,6 +64,12 @@
     "/health/ready": {
       "get": { "responses": { "200": { "description": "Default Response" } } }
     },
+    "/api/v1/sessions": {
+      "get": { "responses": { "200": { "description": "Default Response" } } }
+    },
+    "/api/v1/sessions/revoke-others": {
+      "post": { "responses": { "200": { "description": "Default Response" } } }
+    },
     "/api/v1/session": {
       "get": { "responses": { "200": { "description": "Default Response" } } }
     },
@@ -135,6 +141,41 @@
                           }
                         }
                       },
+                      "boundary": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": ["type", "coordinates"],
+                        "properties": {
+                          "type": { "type": "string", "enum": ["Polygon"] },
+                          "coordinates": {
+                            "minItems": 1,
+                            "type": "array",
+                            "items": {
+                              "minItems": 4,
+                              "type": "array",
+                              "items": {
+                                "type": "array",
+                                "items": [
+                                  {
+                                    "minimum": -180,
+                                    "maximum": 180,
+                                    "type": "number"
+                                  },
+                                  {
+                                    "minimum": -90,
+                                    "maximum": 90,
+                                    "type": "number"
+                                  }
+                                ],
+                                "additionalItems": false,
+                                "minItems": 2,
+                                "maxItems": 2
+                              }
+                            }
+                          }
+                        },
+                        "nullable": true
+                      },
                       "assignedTo": { "type": "string" }
                     }
                   }
@@ -196,7 +237,43 @@
                         "maxItems": 2
                       }
                     }
-                  }
+                  },
+                  "boundary": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": ["type", "coordinates"],
+                    "properties": {
+                      "type": { "type": "string", "enum": ["Polygon"] },
+                      "coordinates": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "minItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": [
+                              {
+                                "minimum": -180,
+                                "maximum": 180,
+                                "type": "number"
+                              },
+                              {
+                                "minimum": -90,
+                                "maximum": 90,
+                                "type": "number"
+                              }
+                            ],
+                            "additionalItems": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        }
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "assignedTo": { "minLength": 1, "type": "string" }
                 }
               }
             }
@@ -261,6 +338,241 @@
                           "maxItems": 2
                         }
                       }
+                    },
+                    "boundary": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": ["type", "coordinates"],
+                      "properties": {
+                        "type": { "type": "string", "enum": ["Polygon"] },
+                        "coordinates": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "minItems": 4,
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "items": [
+                                {
+                                  "minimum": -180,
+                                  "maximum": 180,
+                                  "type": "number"
+                                },
+                                {
+                                  "minimum": -90,
+                                  "maximum": 90,
+                                  "type": "number"
+                                }
+                              ],
+                              "additionalItems": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          }
+                        }
+                      },
+                      "nullable": true
+                    },
+                    "assignedTo": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/parcels/{id}": {
+      "patch": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "producerName": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "crop": {
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "type": "string"
+                  },
+                  "hectares": {
+                    "exclusiveMinimum": 0,
+                    "maximum": 10000,
+                    "type": "number"
+                  },
+                  "location": {
+                    "type": "object",
+                    "required": ["type", "coordinates"],
+                    "properties": {
+                      "type": { "type": "string", "enum": ["Point"] },
+                      "coordinates": {
+                        "type": "array",
+                        "items": [
+                          { "minimum": -180, "maximum": 180, "type": "number" },
+                          { "minimum": -90, "maximum": 90, "type": "number" }
+                        ],
+                        "additionalItems": false,
+                        "minItems": 2,
+                        "maxItems": 2
+                      }
+                    }
+                  },
+                  "boundary": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": ["type", "coordinates"],
+                    "properties": {
+                      "type": { "type": "string", "enum": ["Polygon"] },
+                      "coordinates": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "minItems": 4,
+                          "type": "array",
+                          "items": {
+                            "type": "array",
+                            "items": [
+                              {
+                                "minimum": -180,
+                                "maximum": 180,
+                                "type": "number"
+                              },
+                              {
+                                "minimum": -90,
+                                "maximum": 90,
+                                "type": "number"
+                              }
+                            ],
+                            "additionalItems": false,
+                            "minItems": 2,
+                            "maxItems": 2
+                          }
+                        }
+                      }
+                    },
+                    "nullable": true
+                  },
+                  "assignedTo": { "minLength": 1, "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": { "format": "uuid", "type": "string" },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "producerName",
+                    "crop",
+                    "hectares",
+                    "location",
+                    "assignedTo"
+                  ],
+                  "properties": {
+                    "id": { "format": "uuid", "type": "string" },
+                    "name": {
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "producerName": {
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "crop": {
+                      "minLength": 1,
+                      "maxLength": 100,
+                      "type": "string"
+                    },
+                    "hectares": {
+                      "exclusiveMinimum": 0,
+                      "maximum": 10000,
+                      "type": "number"
+                    },
+                    "location": {
+                      "type": "object",
+                      "required": ["type", "coordinates"],
+                      "properties": {
+                        "type": { "type": "string", "enum": ["Point"] },
+                        "coordinates": {
+                          "type": "array",
+                          "items": [
+                            {
+                              "minimum": -180,
+                              "maximum": 180,
+                              "type": "number"
+                            },
+                            { "minimum": -90, "maximum": 90, "type": "number" }
+                          ],
+                          "additionalItems": false,
+                          "minItems": 2,
+                          "maxItems": 2
+                        }
+                      }
+                    },
+                    "boundary": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": ["type", "coordinates"],
+                      "properties": {
+                        "type": { "type": "string", "enum": ["Polygon"] },
+                        "coordinates": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "minItems": 4,
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "items": [
+                                {
+                                  "minimum": -180,
+                                  "maximum": 180,
+                                  "type": "number"
+                                },
+                                {
+                                  "minimum": -90,
+                                  "maximum": 90,
+                                  "type": "number"
+                                }
+                              ],
+                              "additionalItems": false,
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          }
+                        }
+                      },
+                      "nullable": true
                     },
                     "assignedTo": { "type": "string" }
                   }
@@ -667,6 +979,80 @@
         }
       }
     },
+    "/api/v1/reviews": {
+      "get": { "responses": { "200": { "description": "Default Response" } } }
+    },
+    "/api/v1/reviews/{id}/follow-up": {
+      "patch": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": ["status"],
+                "properties": {
+                  "status": {
+                    "anyOf": [
+                      { "type": "string", "enum": ["open"] },
+                      { "type": "string", "enum": ["in_progress"] },
+                      { "type": "string", "enum": ["resolved"] }
+                    ]
+                  },
+                  "notes": { "maxLength": 2000, "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": { "format": "uuid", "type": "string" },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "inspectionId",
+                    "notes",
+                    "followUp",
+                    "followUpStatus",
+                    "followUpNotes",
+                    "resolvedAt",
+                    "createdAt"
+                  ],
+                  "properties": {
+                    "inspectionId": { "format": "uuid", "type": "string" },
+                    "notes": { "type": "string" },
+                    "followUp": { "type": "boolean" },
+                    "followUpStatus": {
+                      "anyOf": [
+                        { "type": "string", "enum": ["open"] },
+                        { "type": "string", "enum": ["in_progress"] },
+                        { "type": "string", "enum": ["resolved"] }
+                      ]
+                    },
+                    "followUpNotes": { "type": "string", "nullable": true },
+                    "resolvedAt": { "type": "string", "nullable": true },
+                    "createdAt": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inspections/{id}/photos/{photoId}": {
       "put": {
         "parameters": [
@@ -699,14 +1085,244 @@
         "responses": { "200": { "description": "Default Response" } }
       }
     },
-    "/api/v1/reviews": {
-      "get": { "responses": { "200": { "description": "Default Response" } } }
-    },
     "/api/v1/exports/parcels.geojson": {
       "get": { "responses": { "200": { "description": "Default Response" } } }
     },
     "/api/v1/exports/inspections.csv": {
       "get": { "responses": { "200": { "description": "Default Response" } } }
+    },
+    "/api/v1/members": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": ["userId", "name", "role"],
+                    "properties": {
+                      "userId": { "type": "string" },
+                      "name": { "type": "string" },
+                      "role": {
+                        "anyOf": [
+                          { "type": "string", "enum": ["technician"] },
+                          { "type": "string", "enum": ["coordinator"] }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/audit": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "actorId",
+                      "action",
+                      "entityId",
+                      "createdAt"
+                    ],
+                    "properties": {
+                      "id": { "format": "uuid", "type": "string" },
+                      "actorId": { "type": "string" },
+                      "action": { "type": "string" },
+                      "entityId": { "format": "uuid", "type": "string" },
+                      "createdAt": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "get": { "responses": { "200": { "description": "Default Response" } } }
+    },
+    "/api/v1/radar": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "radiusMeters",
+                    "clusters",
+                    "acceleratingParcels"
+                  ],
+                  "properties": {
+                    "radiusMeters": { "type": "number" },
+                    "clusters": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["parcelIds", "minDistanceMeters"],
+                        "properties": {
+                          "parcelIds": {
+                            "type": "array",
+                            "items": { "format": "uuid", "type": "string" }
+                          },
+                          "minDistanceMeters": { "type": "number" }
+                        }
+                      }
+                    },
+                    "acceleratingParcels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "parcelId",
+                          "latestRatio",
+                          "previousRatio",
+                          "delta"
+                        ],
+                        "properties": {
+                          "parcelId": { "format": "uuid", "type": "string" },
+                          "latestRatio": { "type": "number" },
+                          "previousRatio": { "type": "number" },
+                          "delta": { "type": "number" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/consents": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "parcelId",
+                      "producerName",
+                      "consentVersion",
+                      "recordedBy",
+                      "acceptedAt"
+                    ],
+                    "properties": {
+                      "id": { "format": "uuid", "type": "string" },
+                      "parcelId": { "format": "uuid", "type": "string" },
+                      "producerName": {
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "type": "string"
+                      },
+                      "consentVersion": {
+                        "minLength": 1,
+                        "maxLength": 40,
+                        "type": "string"
+                      },
+                      "recordedBy": { "type": "string" },
+                      "acceptedAt": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "type": "object",
+                "required": ["parcelId", "producerName", "consentVersion"],
+                "properties": {
+                  "parcelId": { "format": "uuid", "type": "string" },
+                  "producerName": {
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "type": "string"
+                  },
+                  "consentVersion": {
+                    "minLength": 1,
+                    "maxLength": 40,
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "parcelId",
+                    "producerName",
+                    "consentVersion",
+                    "recordedBy",
+                    "acceptedAt"
+                  ],
+                  "properties": {
+                    "id": { "format": "uuid", "type": "string" },
+                    "parcelId": { "format": "uuid", "type": "string" },
+                    "producerName": {
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "type": "string"
+                    },
+                    "consentVersion": {
+                      "minLength": 1,
+                      "maxLength": 40,
+                      "type": "string"
+                    },
+                    "recordedBy": { "type": "string" },
+                    "acceptedAt": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "security": [{ "session": [], "association": [] }]

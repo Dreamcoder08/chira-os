@@ -1,6 +1,8 @@
 import type { Inspection, Role } from './guardian.ts';
 
-export type Point = { type: 'Point'; coordinates: [number, number] };
+export type Position = [number, number];
+export type Point = { type: 'Point'; coordinates: Position };
+export type Polygon = { type: 'Polygon'; coordinates: Position[][] };
 export type Parcel = {
   id: string;
   name: string;
@@ -8,6 +10,7 @@ export type Parcel = {
   crop: string;
   hectares: number;
   location: Point;
+  boundary?: Polygon | null;
   assignedTo: string;
 };
 export type Principal = { userId: string; associationId: string; role: Role };

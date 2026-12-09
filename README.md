@@ -6,6 +6,27 @@ capturar inspecciones sin conexión y coordinar su revisión agronómica.
 **Estado: desarrollo local con datos sintéticos.** No está desplegado ni aprobado para
 producción. Una fotografía no confirma Fusarium R4T ni otra enfermedad.
 
+## Recorrido visual (v1.5 Vanguard)
+
+![Recorrido interactivo de CHIRA OS v1.5 Vanguard](docs/media/chira-os-walkthrough.gif)
+
+|                   Panel agronómico y sidebar colapsable                   |                  Mapa de polígonos e incidencia observada                  |
+| :-----------------------------------------------------------------------: | :------------------------------------------------------------------------: |
+| ![Panel agronómico y revisión de campo](docs/media/desktop-workspace.png) | ![Mapa agronómico con polígonos PostGIS](docs/media/desktop-map-radar.png) |
+
+|                  Paleta de comandos (`⌘K` / `Ctrl+K`) y Modo Sol                  |            Informe ejecutivo imprimible (`/reporte-ejecutivo`)             |
+| :-------------------------------------------------------------------------------: | :------------------------------------------------------------------------: |
+| ![Paleta de comandos y atajos de teclado](docs/media/desktop-command-palette.png) | ![Informe ejecutivo multiparcela](docs/media/desktop-executive-report.png) |
+
+<details>
+<summary>Vista móvil PWA (390×844 · captura offline y telemetría local)</summary>
+
+<p align="center">
+  <img src="docs/media/mobile-field.png" alt="CHIRA OS PWA en teléfono móvil" width="340" />
+</p>
+
+</details>
+
 ## Arranque local
 
 Requisitos: Git, Node **24.19+ de la rama 24**, pnpm **11.25.0**, Docker con Compose.
@@ -25,7 +46,7 @@ pnpm dev
 Abre **http://localhost:5173**. Usa `localhost`, no una IP de red: el origen forma parte
 del control de sesiones. El backend de desarrollo escucha solo en `127.0.0.1:3001`.
 
-`docker compose up` construye la base de datos desde `Dockerfile.db`: una PostGIS 17/3.6 alpine
+`docker compose up` construye la base de datos desde `Dockerfile.db`: una PostGIS 17/3.7 alpine
 fijada por digest, sin `gosu` y con los paquetes del sistema al día. La primera vez tarda un poco
 más porque compila la imagen. La base se inicializa con colación ICU `es-PE`; si vienes de un
 volumen creado por la imagen Debian anterior, no lo reutilices: respáldalo con
@@ -91,8 +112,16 @@ mantienen sus permisos y flujos existentes.
 Desde el mapa, la ficha de una parcela ofrece **Ver reporte**: una página con la identidad de la
 parcela, el total de visitas, la incidencia actual, la tendencia frente a la visita anterior y el
 detalle de las últimas visitas. Se imprime o se guarda como PDF desde el navegador, para que el
-coordinador tenga algo que entregar en una reunión. La página declara lo mismo que la aplicación:
-un conteo de plantas observadas no confirma una enfermedad.
+coordinador tenga algo que entregar en una reunión. Además, **`/reporte-ejecutivo`** genera el
+**Informe ejecutivo multiparcela** de toda la asociación para impresión o PDF. Ambas páginas
+declaran lo mismo que la aplicación: un conteo de plantas observadas no confirma una enfermedad.
+
+En escritorio, una **barra lateral colapsable** concentra navegación, búsqueda rápida mediante
+**Paleta de comandos (`⌘K` / `Ctrl+K`)**, atajos de teclado (`Alt+1/2/3`) y **Modo Sol Directo**
+de alto contraste para lectura en campo. En campo, la PWA suma **polígonos de parcela en PostGIS**,
+**radar espacial de proximidad (`ST_DWithin`) y aceleración de incidencia (`Δ`)**, dictado por voz,
+proximidad GPS, telemetría de cuota offline, **consentimientos Ley 29733** y almacenamiento privado
+de fotos compatible con **S3 / Cloudflare R2** (con guard HTTPS obligatorio en producción).
 
 ## Piloto de campo en teléfonos
 

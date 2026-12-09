@@ -3,8 +3,9 @@ import type {
   Inspection,
   Parcel,
 } from '../../../../packages/contracts/src/schemas.ts';
-import { ApiError, getParcels, request } from './api.ts';
+import { ApiError, getParcels, request, requestAllPages } from './api.ts';
 import { logoutPending } from './logout.ts';
+import { runSyncBatch, type SyncSummary } from './sync-queue.ts';
 
 export type Profile = {
   user: { id: string; name: string };
@@ -50,10 +51,11 @@ export async function storeProfile(profile: Profile) {
     );
   await db.meta.put({ key: 'profile', value: profile });
 }
+
 export async function prepareOffline(associationId: string) {
   const [parcels, inspections] = await Promise.all([
     getParcels(associationId),
-    request<Inspection[]>('/api/v1/inspections', associationId),
+    requestAllPages<Inspection>('/api/v1/inspections', associationId),
   ]);
   await db.transaction('rw', db.parcels, db.inspections, async () => {
     await db.parcels.where('associationId').equals(associationId).delete();
@@ -64,28 +66,36 @@ export async function prepareOffline(associationId: string) {
     );
   });
 }
-let inFlight: Promise<void> | undefined;
-export function synchronize(associationId: string): Promise<void> {
+
+let inFlight: Promise<SyncSummary> | undefined;
+export function synchronize(associationId: string): Promise<SyncSummary> {
   if (inFlight) return inFlight;
   inFlight = sync(associationId).finally(() => {
     inFlight = undefined;
   });
   return inFlight;
 }
-async function sync(associationId: string) {
+
+async function sync(associationId: string): Promise<SyncSummary> {
   if (logoutPending()) throw new ApiError(401, 'LOGOUT_PENDING');
   const live = await request<Profile>('/api/v1/session');
   const cached = await db.meta.get('profile');
   if (!cached || live.user.id !== cached.value.user.id)
     throw new ApiError(401, 'ACCOUNT_CHANGED');
-  for (const draft of await db.drafts
+
+  const drafts = await db.drafts
     .where('associationId')
     .equals(associationId)
-    .toArray()) {
-    if (draft.state !== 'pending') continue;
-    if (draft.authorId !== live.user.id)
+    .toArray();
+
+  for (const draft of drafts) {
+    if (draft.state === 'pending' && draft.authorId !== live.user.id) {
       throw new ApiError(401, 'ACCOUNT_CHANGED');
-    try {
+    }
+  }
+
+  const summary = await runSyncBatch(drafts, {
+    send: async (draft) => {
       const saved = await request<Inspection>(
         `/api/v1/inspections/${draft.id}`,
         associationId,
@@ -129,25 +139,19 @@ async function sync(associationId: string) {
         await db.inspections.put({ ...submitted, associationId });
         await db.drafts.delete(draft.id);
       });
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409)
-        await db.drafts.update(draft.id, {
-          state: 'conflict',
-          error: error.code,
-        });
-      else if (
-        error instanceof ApiError &&
-        [400, 403, 404, 413, 415, 422].includes(error.status)
-      )
-        await db.drafts.update(draft.id, {
-          state: 'blocked',
-          error: error.code,
-        });
-      throw error;
-    }
-  }
+    },
+    onConflict: async (draft, code) => {
+      await db.drafts.update(draft.id, { state: 'conflict', error: code });
+    },
+    onBlocked: async (draft, code) => {
+      await db.drafts.update(draft.id, { state: 'blocked', error: code });
+    },
+  });
+
   await prepareOffline(associationId);
+  return summary;
 }
+
 export async function clearLocalData() {
   if (inFlight) await inFlight.catch(() => {});
   db.close();

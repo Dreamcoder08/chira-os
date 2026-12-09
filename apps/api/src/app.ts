@@ -8,62 +8,30 @@ import rateLimit from '@fastify/rate-limit';
 import swagger from '@fastify/swagger';
 import fastifyStatic from '@fastify/static';
 import { Type } from '@sinclair/typebox';
-import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
-import sharp from 'sharp';
 import type { PoolClient } from 'pg';
 import {
   makePool,
   withPrincipal,
 } from '../../../packages/data/src/database.ts';
 import { makeStorage } from '../../../packages/data/src/storage.ts';
-import { idempotent } from '../../../packages/data/src/idempotency.ts';
-import { PostgresInspectionRepository } from '../../../packages/data/src/inspection-repository.ts';
-import { InspectionService } from '../../../packages/domain/src/inspection-service.ts';
-import {
-  DomainError,
-  safeCsvCell,
-} from '../../../packages/domain/src/guardian.ts';
-import type { Principal, Parcel } from '../../../packages/domain/src/ports.ts';
-import * as S from '../../../packages/contracts/src/schemas.ts';
+import { DomainError } from '../../../packages/domain/src/guardian.ts';
+import type { Principal } from '../../../packages/domain/src/ports.ts';
 import { makeAuth } from './auth.ts';
 import { isTrustedOrigin } from './origin.ts';
-
-const parcelProjection = `id,name,producer_name AS "producerName",crop,hectares::float,ST_AsGeoJSON(location)::json AS location,assigned_to AS "assignedTo"`;
-const inspectionProjection = `id,parcel_id AS "parcelId",author_id AS "authorId",notes,biosecurity,photo_ids AS "photoIds",plants_observed AS "plantsObserved",plants_affected AS "plantsAffected",status,version,to_char(observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "observedAt"`;
-type InspectionRow = Omit<S.Inspection, 'sampling'> & {
-  plantsObserved: number | null;
-  plantsAffected: number | null;
-};
-// Rows written before sampling existed come back with both columns null and
-// must keep reading as "not measured" instead of a zero count.
-function withSampling(row: InspectionRow): S.Inspection {
-  const { plantsObserved, plantsAffected, ...rest } = row;
-  return {
-    ...rest,
-    sampling:
-      plantsObserved === null || plantsAffected === null
-        ? null
-        : { plantsObserved, plantsAffected },
-  };
-}
-function webHeaders(request: FastifyRequest) {
-  const headers = new Headers();
-  for (const [name, value] of Object.entries(request.headers))
-    if (value !== undefined)
-      headers.set(name, Array.isArray(value) ? value.join(', ') : value);
-  return headers;
-}
-function coordinator(principal: Principal) {
-  if (principal.role !== 'coordinator') throw new DomainError('FORBIDDEN', 403);
-}
-function uuid(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(value)
-  );
-}
+import { uuid, webHeaders, type ApiContext } from './routes/context.ts';
+import { registerParcelRoutes } from './routes/parcels.ts';
+import { registerInspectionRoutes } from './routes/inspections.ts';
+import { registerPhotoRoutes } from './routes/photos.ts';
+import { registerExportRoutes } from './routes/exports.ts';
+import { registerMemberRoutes } from './routes/members.ts';
+import { registerAuditRoutes } from './routes/audit.ts';
+import { registerEventRoutes } from './routes/events.ts';
+import { registerRadarRoutes } from './routes/radar.ts';
+import { registerConsentRoutes } from './routes/consents.ts';
+import { TenantEventBus } from './routes/events-bus.ts';
+import { parseTrustProxy } from './routes/runtime-config.ts';
 
 export async function createApp(options: { logger?: boolean } = {}) {
   const origin = process.env.APP_ORIGIN ?? 'http://localhost:5173';
@@ -87,7 +55,7 @@ export async function createApp(options: { logger?: boolean } = {}) {
           },
     logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: 64 * 1024,
-    trustProxy: false,
+    trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
     ajv: {
       customOptions: {
         removeAdditional: false,
@@ -203,11 +171,13 @@ export async function createApp(options: { logger?: boolean } = {}) {
       .code(500)
       .send({ error: 'INTERNAL_ERROR', requestId: request.id });
   });
+
   async function currentUser(request: FastifyRequest) {
     const session = await auth.api.getSession({ headers: webHeaders(request) });
     if (!session) throw new DomainError('UNAUTHENTICATED', 401);
     return session.user;
   }
+
   async function scoped<T>(
     request: FastifyRequest,
     action: (client: PoolClient, principal: Principal) => Promise<T>,
@@ -222,6 +192,7 @@ export async function createApp(options: { logger?: boolean } = {}) {
       throw new DomainError('ASSOCIATION_REQUIRED', 400);
     return withPrincipal(pool, { userId: user.id, associationId }, action);
   }
+
   app.route({
     method: ['GET', 'POST'],
     url: '/api/auth/*',
@@ -250,6 +221,7 @@ export async function createApp(options: { logger?: boolean } = {}) {
       return reply.send(await response.text());
     },
   });
+
   app.get(
     '/health/live',
     {
@@ -259,8 +231,34 @@ export async function createApp(options: { logger?: boolean } = {}) {
     },
     async () => ({ status: 'ok' }),
   );
+  const startedAt = Date.now();
   app.get('/health/ready', async () => {
+    const start = performance.now();
     await pool.query('SELECT 1');
+    return {
+      status: 'ok',
+      uptimeSeconds: Math.floor((Date.now() - startedAt) / 1000),
+      dbLatencyMs: Math.round(performance.now() - start),
+    };
+  });
+  app.get('/api/v1/sessions', async (request) => {
+    await currentUser(request);
+    const sessions = await auth.api.listSessions({
+      headers: webHeaders(request),
+    });
+    return sessions.map((session) => ({
+      id: session.id,
+      userAgent: session.userAgent ?? null,
+      ipAddress: session.ipAddress ?? null,
+      createdAt: session.createdAt,
+      expiresAt: session.expiresAt,
+    }));
+  });
+  app.post('/api/v1/sessions/revoke-others', async (request) => {
+    await currentUser(request);
+    await auth.api.revokeOtherSessions({
+      headers: webHeaders(request),
+    });
     return { status: 'ok' };
   });
   app.get('/api/v1/session', async (request) => {
@@ -286,328 +284,19 @@ export async function createApp(options: { logger?: boolean } = {}) {
       client.release();
     }
   });
-  app.get(
-    '/api/v1/parcels',
-    { schema: { response: { 200: Type.Array(S.ParcelSchema) } } },
-    async (request) =>
-      scoped(
-        request,
-        async (client) =>
-          (
-            await client.query<Parcel>(
-              `SELECT ${parcelProjection} FROM parcels ORDER BY name LIMIT 500`,
-            )
-          ).rows,
-      ),
-  );
-  app.post<{ Body: S.CreateParcelInput }>(
-    '/api/v1/parcels',
-    {
-      schema: { body: S.CreateParcelSchema, response: { 201: S.ParcelSchema } },
-    },
-    async (request, reply) => {
-      const result = await scoped(request, async (client, principal) => {
-        const b = request.body;
-        const id = crypto.randomUUID();
-        await client.query(
-          'INSERT INTO parcels(id,association_id,name,producer_name,crop,hectares,location,assigned_to) VALUES($1,$2,$3,$4,$5,$6,ST_SetSRID(ST_MakePoint($7,$8),4326),$9)',
-          [
-            id,
-            principal.associationId,
-            b.name.trim(),
-            b.producerName.trim(),
-            b.crop.trim(),
-            b.hectares,
-            ...b.location.coordinates,
-            principal.userId,
-          ],
-        );
-        await new PostgresInspectionRepository(client, principal).audit(
-          'parcel.created',
-          id,
-        );
-        return { ...b, id, assignedTo: principal.userId };
-      });
-      return reply.code(201).send(result);
-    },
-  );
-  app.get(
-    '/api/v1/inspections',
-    { schema: { response: { 200: Type.Array(S.InspectionSchema) } } },
-    async (request) =>
-      scoped(request, async (client) =>
-        (
-          await client.query<InspectionRow>(
-            `SELECT ${inspectionProjection} FROM inspections ORDER BY updated_at DESC LIMIT 500`,
-          )
-        ).rows.map(withSampling),
-      ),
-  );
-  app.put<{ Params: { id: string }; Body: S.EditInspectionInput }>(
-    '/api/v1/inspections/:id',
-    {
-      schema: {
-        params: S.IdParams,
-        body: S.EditInspectionSchema,
-        response: { 200: S.InspectionSchema },
-      },
-    },
-    async (request) =>
-      scoped(request, async (client, principal) => {
-        const b = request.body;
-        if (b.authorId !== principal.userId)
-          throw new DomainError('AUTHOR_SESSION_MISMATCH', 403);
-        if (
-          !(
-            await client.query('SELECT 1 FROM parcels WHERE id=$1', [
-              b.parcelId,
-            ])
-          ).rowCount
-        )
-          throw new DomainError('NOT_FOUND', 404);
-        return idempotent(
-          client,
-          principal,
-          b.operationId,
-          [request.params.id, 'edit', b],
-          () =>
-            new InspectionService(
-              new PostgresInspectionRepository(client, principal),
-              principal,
-            ).edit(
-              {
-                ...b,
-                id: request.params.id,
-                authorId: principal.userId,
-                status: 'draft',
-                version: b.expectedVersion,
-                sampling: b.sampling ?? null,
-              },
-              b.expectedVersion,
-            ),
-        );
-      }),
-  );
-  app.post<{ Params: { id: string }; Body: S.OperationInput }>(
-    '/api/v1/inspections/:id/submit',
-    {
-      schema: {
-        params: S.IdParams,
-        body: S.OperationSchema,
-        response: { 200: S.InspectionSchema },
-      },
-    },
-    async (request) =>
-      scoped(request, async (client, principal) =>
-        idempotent(
-          client,
-          principal,
-          request.body.operationId,
-          [request.params.id, 'submit', request.body],
-          () =>
-            new InspectionService(
-              new PostgresInspectionRepository(client, principal),
-              principal,
-            ).submit(request.params.id, request.body.expectedVersion),
-        ),
-      ),
-  );
-  app.post<{ Params: { id: string }; Body: S.ReviewInput }>(
-    '/api/v1/inspections/:id/reviews',
-    {
-      schema: {
-        params: S.IdParams,
-        body: S.ReviewSchema,
-        response: { 200: S.InspectionSchema },
-      },
-    },
-    async (request) =>
-      scoped(request, async (client, principal) => {
-        coordinator(principal);
-        return idempotent(
-          client,
-          principal,
-          request.body.operationId,
-          [request.params.id, 'review', request.body],
-          () =>
-            new InspectionService(
-              new PostgresInspectionRepository(client, principal),
-              principal,
-            ).review(
-              request.params.id,
-              request.body.expectedVersion,
-              request.body.notes,
-              request.body.followUp,
-            ),
-        );
-      }),
-  );
-  app.put<{ Params: { id: string; photoId: string }; Body: Buffer }>(
-    '/api/v1/inspections/:id/photos/:photoId',
-    { bodyLimit: 8 * 1024 * 1024, schema: { params: S.PhotoParams } },
-    async (request) =>
-      scoped(request, async (client, principal) => {
-        if (!Buffer.isBuffer(request.body))
-          throw new DomainError('IMAGE_REQUIRED', 415);
-        const repository = new PostgresInspectionRepository(client, principal);
-        const inspection = await repository.find(request.params.id);
-        if (!inspection) throw new DomainError('NOT_FOUND', 404);
-        if (inspection.authorId !== principal.userId)
-          throw new DomainError('FORBIDDEN', 403);
-        const digest = createHash('sha256').update(request.body).digest('hex');
-        const existing = (
-          await client.query<{ digest: string; inspection_id: string }>(
-            'SELECT digest,inspection_id FROM photos WHERE id=$1',
-            [request.params.photoId],
-          )
-        ).rows[0];
-        if (existing) {
-          if (
-            existing.digest !== digest ||
-            existing.inspection_id !== inspection.id
-          )
-            throw new DomainError('PHOTO_KEY_REUSED', 409);
-          return { id: request.params.photoId };
-        }
-        if (
-          inspection.status !== 'draft' ||
-          !inspection.photoIds.includes(request.params.photoId)
-        )
-          throw new DomainError('PHOTO_NOT_EXPECTED', 409);
-        let encoded: Buffer;
-        try {
-          const image = sharp(request.body, {
-            limitInputPixels: 20_000_000,
-            animated: false,
-          });
-          const metadata = await image.metadata();
-          if (
-            !['jpeg', 'png', 'webp'].includes(metadata.format ?? '') ||
-            (metadata.pages ?? 1) > 1
-          )
-            throw new Error('Unsupported image');
-          encoded = await image
-            .rotate()
-            .resize({
-              width: 2048,
-              height: 2048,
-              fit: 'inside',
-              withoutEnlargement: true,
-            })
-            .webp({ quality: 82 })
-            .toBuffer();
-        } catch {
-          throw new DomainError('INVALID_IMAGE', 415);
-        }
-        const key = `${principal.associationId}/${inspection.id}/${request.params.photoId}.webp`;
-        await storage.put(key, encoded);
-        await client.query(
-          'INSERT INTO photos(id,association_id,inspection_id,storage_key,digest) VALUES($1,$2,$3,$4,$5)',
-          [
-            request.params.photoId,
-            principal.associationId,
-            inspection.id,
-            key,
-            digest,
-          ],
-        );
-        await repository.audit('photo.confirmed', inspection.id);
-        return { id: request.params.photoId };
-      }),
-  );
-  app.get<{ Params: { id: string } }>(
-    '/api/v1/photos/:id',
-    { schema: { params: S.IdParams } },
-    async (request, reply) => {
-      const bytes = await scoped(request, async (client) => {
-        const photo = (
-          await client.query<{ storage_key: string }>(
-            'SELECT storage_key FROM photos WHERE id=$1',
-            [request.params.id],
-          )
-        ).rows[0];
-        if (!photo) throw new DomainError('NOT_FOUND', 404);
-        return storage.get(photo.storage_key);
-      });
-      return reply
-        .header('Content-Disposition', 'inline; filename="evidence.webp"')
-        .type('image/webp')
-        .send(Buffer.from(bytes));
-    },
-  );
-  app.get('/api/v1/reviews', async (request) =>
-    scoped(
-      request,
-      async (client) =>
-        (
-          await client.query(
-            'SELECT inspection_id AS "inspectionId",notes,follow_up AS "followUp",created_at AS "createdAt" FROM reviews ORDER BY created_at DESC LIMIT 500',
-          )
-        ).rows,
-    ),
-  );
-  app.get('/api/v1/exports/parcels.geojson', async (request) =>
-    scoped(request, async (client, principal) => {
-      coordinator(principal);
-      const rows = (
-        await client.query<Parcel>(
-          `SELECT ${parcelProjection} FROM parcels ORDER BY id`,
-        )
-      ).rows;
-      await new PostgresInspectionRepository(client, principal).audit(
-        'export.parcels',
-        principal.associationId,
-      );
-      return {
-        type: 'FeatureCollection',
-        features: rows.map((p) => ({
-          type: 'Feature',
-          id: p.id,
-          geometry: p.location,
-          properties: {
-            name: p.name,
-            producerName: p.producerName,
-            crop: p.crop,
-            hectares: p.hectares,
-          },
-        })),
-      };
-    }),
-  );
-  app.get('/api/v1/exports/inspections.csv', async (request, reply) => {
-    const csv = await scoped(request, async (client, principal) => {
-      coordinator(principal);
-      const rows = (
-        await client.query(
-          'SELECT id,parcel_id,notes,plants_observed,plants_affected,status,observed_at FROM inspections ORDER BY observed_at',
-        )
-      ).rows;
-      await new PostgresInspectionRepository(client, principal).audit(
-        'export.inspections',
-        principal.associationId,
-      );
-      return [
-        'id,parcel_id,notes,plants_observed,plants_affected,status,observed_at',
-        ...rows.map((r) =>
-          [
-            r.id,
-            r.parcel_id,
-            r.notes,
-            r.plants_observed ?? '',
-            r.plants_affected ?? '',
-            r.status,
-            new Date(r.observed_at).toISOString(),
-          ]
-            .map(safeCsvCell)
-            .join(','),
-        ),
-      ].join('\r\n');
-    });
-    return reply
-      .type('text/csv; charset=utf-8')
-      .header('Content-Disposition', 'attachment; filename="inspections.csv"')
-      .send(csv);
-  });
+
+  const events = new TenantEventBus();
+  const ctx: ApiContext = { pool, storage, events, scoped };
+  registerParcelRoutes(app, ctx);
+  registerInspectionRoutes(app, ctx);
+  registerPhotoRoutes(app, ctx);
+  registerExportRoutes(app, ctx);
+  registerMemberRoutes(app, ctx);
+  registerAuditRoutes(app, ctx);
+  registerEventRoutes(app, ctx);
+  registerRadarRoutes(app, ctx);
+  registerConsentRoutes(app, ctx);
+
   if (existsSync(resolve('apps/web/dist/index.html'))) {
     await app.register(fastifyStatic, {
       root: resolve('apps/web/dist'),

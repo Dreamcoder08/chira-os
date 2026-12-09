@@ -1,6 +1,7 @@
 /* Static shell only. API responses, cookies and photographs never enter CacheStorage. */
 const CACHE = 'guardian-shell-v1';
 const PRECACHE = ['/'];
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -9,6 +10,13 @@ self.addEventListener('install', (event) => {
       .then(() => self.skipWaiting()),
   );
 });
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
@@ -23,6 +31,7 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim()),
   );
 });
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (
@@ -32,6 +41,30 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/health/')
   )
     return;
+
+  // Vite hashed assets are content-addressed and immutable: cache-first avoids
+  // flaky 2G/3G re-fetches and keeps cold offline map boots instant.
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(event.request).then(
+        (cached) =>
+          cached ||
+          fetch(event.request).then((response) => {
+            if (response.ok && response.type === 'basic') {
+              const copy = response.clone();
+              event.waitUntil(
+                caches
+                  .open(CACHE)
+                  .then((cache) => cache.put(event.request, copy)),
+              );
+            }
+            return response;
+          }),
+      ),
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(event.request)
       .then((response) => {
