@@ -16,6 +16,10 @@ T9 | S1-S3 | inline (Pure Δ incidence acceleration + PostGIS ST_DWithin spatial
 T10 | S1-S3 | inline (Multi-parcel Executive Weekly Association Report pure derivation + printable view + /reporte-ejecutivo route) | done | aaa1398
 T11 | S1-S3 | inline (Migration 007 field GPS proximity + Ley 29733 consents table + voice dictation + offline storage quota telemetry) | done | 1bb09a8
 T12 | S1-S3 | inline (Ley 29733 Consent API/UI + OpenAPI contracts + live PostGIS integration + Playwright E2E + independent verifier) | done | 9494fe9
+T13 | S3 | inline (Runtime-only Dockerfile copy + Trivy 0.77.0 hardening) | done | 5b462d3
+T14 | S3 | inline (Vite 8 Rolldown vendor chunking + React.lazy secondary views for rural 3G) | done | 3f522d6
+T15 | S3 | inline (S3/Cloudflare R2 endpoint config with HTTPS production guard + contract tests) | done | cbb0e99
+T16 | S3 | inline (Dec 2026 security patches: fastify 5.12.8, @fastify/multipart 10.1.9, better-auth 1.7.30 lockstep, @aws-sdk/client-s3 3.1158.0, PostGIS 17-3.7-alpine, node:24-bookworm-slim, pnpm/action-setup v5.0.0 + independent verifier) | done | 2d956bd
 
 ## Log
 
@@ -31,3 +35,9 @@ L3. Completion & Independent Verification (2026-12-02):
 - Playwright E2E (`playwright.workspace.config.ts`, desktop + mobile) passed 26/26 tests.
 - Static & build checks: `tsc --noEmit`, `eslint .`, `depcruise` (94 modules, 237 deps, 0 violations), `prettier --check .`, `vitest run` (27/27 files, 133/133 tests), `vite build apps/web` green.
 - Independent read-only verifier (`c26df6a..9494fe9`): PASS on S1, S2, S3, Migration 007 schema/RLS, hexagonal boundaries, and non-diagnostic agronomic copy; 0 blockers. Moved `ctx.events.publish` in `apps/api/src/routes/consents.ts` after transaction `COMMIT` per verifier observation.
+
+L4. Dec 2026 Security & Supply-Chain Hardening T16 (2026-12-08):
+
+- Applied exact pins without bypassing `minimumReleaseAge`: `fastify@5.12.8` (CVE-2026-120216), `@fastify/multipart@10.1.9` (`@fastify/busboy` CVE-2026-135275), `better-auth@1.7.30` + `@better-auth/drizzle-adapter@1.7.30` (lockstep), `@aws-sdk/client-s3@3.1158.0`, `postgis/postgis:17-3.7-alpine` (PG 17.12 / CVE-2026-6460), `node:24-bookworm-slim` digest bump, and `pnpm/action-setup` v5.0.0 SHA pin.
+- Verification: `tsc --noEmit`, `eslint .`, `depcruise` (94 modules, 237 deps, 0 violations), `prettier --check .`, `vitest run` (27/27 files, 138/138 tests), `vite build apps/web`, `pnpm security:deps` (0 high/critical), OpenAPI contract diff (0 drift).
+- Independent verifier (`t16-verifier`, High Risk item 5): PASS, 0 blockers. Note: live Docker/PostGIS/Trivy and GitHub Actions verification runs on push to CI.
